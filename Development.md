@@ -1,0 +1,169 @@
+# Development
+
+How to work on Carrel's code: set up the toolchain, run the server and apps locally, test, and build the Android app. For how the code is organized, see [Technical design](Technical-design#repository-ci-and-releases).
+
+## Prerequisites
+
+You need only two things:
+
+- **[mise](https://mise.jdx.dev)**, which installs every other tool at the version pinned in `mise.toml`.
+- **A container runtime, Docker or Podman**, for the dev database and the tests. Rootless Podman works without sudo; Docker works once your user can run it without sudo.
+
+mise installs the rest:
+
+| Tool | Version | Used for |
+|---|---|---|
+| Node | 24 | Everything JavaScript (matches the server image) |
+| pnpm | 12.30.1 | Workspace packages (matches `packageManager` in `package.json`) |
+| Vite+ (`vp`) | 1.11.1 | Task runner, build, test, format, lint and type-check |
+| eas-cli | 28.5.0 | Expo Build and Expo Update |
+| Java | Temurin 21 | Android/Gradle builds |
+| Android SDK | command-line tools 24.0 | Sets `ANDROID_HOME`; SDK packages come from `mise run setup:android` |
+| ffmpeg | 9.1.0 | ffprobe/ffmpeg for importing audiobooks |
+| Python | 3.13 | Used by `scripts/fetch-samples.sh` |
+
+## First-time setup
+
+```sh
+git clone https://github.com/oddrationale/carrel.git
+cd carrel
+mise trust && mise install   # tools from mise.toml
+mise run setup               # JS deps, test browser, Android SDK packages (one time, about 3 GB)
+mise run samples             # optional: a small public-domain library in data/sources
+```
+
+`mise run setup` runs three steps, which you can also run on their own:
+
+- `setup:js`: `pnpm install`, then builds the shared workspace packages.
+- `setup:browser`: downloads the headless Chromium used by the reader tests and web screenshots.
+- `setup:android`: installs the Android SDK packages and creates the `carrel-test` emulator. `WITH_EMULATOR=0` skips the emulator.
+
+`mise run samples` downloads three Standard Ebooks EPUBs and one AI-narrated audiobook into `data/sources`. `SAMPLES_SMALL=0 mise run samples` fetches the whole sample set.
+
+## Running Carrel locally
+
+```sh
+mise run dev                 # Postgres container + server and worker on http://localhost:3000
+mise run dev:web             # optional: Vite dev server for the web app with hot reload
+```
+
+`mise run dev` starts the dev database, then runs the server and the worker in one watching process against it, with:
+
+- the database at `postgres://carrel:carrel@localhost:55432/carrel`;
+- `PUBLIC_URL=http://localhost:3000` and a dev-only session secret;
+- the library in `data/library` and the watched sources in `data/sources`, inside the repository.
+
+Open http://localhost:3000 and create the owner account. Local overrides (for example `OPENROUTER_API_KEY`) can go in `apps/server/.env.local`, which the dev server reads if it exists.
+
+`mise run dev:web` serves the web app at http://localhost:5173 with hot reload and proxies `/api`, `/reader` and `/healthz` to the server on port 3000 (set `CARREL_SERVER` to point it elsewhere). Run `mise run dev` alongside it.
+
+### The dev database
+
+| Task | What it does |
+|---|---|
+| `mise run db` | Start the dev Postgres container (`carrel-dev-pg`, pgvector on Postgres 17, `localhost:55432`) |
+| `mise run db:down` | Stop it |
+| `mise run db:reset` | Delete and recreate the dev database |
+| `mise run db:psql` | Open `psql` in it |
+
+The scripts use Docker when it works without sudo and Podman otherwise; set `CONTAINER_RUNTIME` to choose.
+
+## All tasks
+
+`mise tasks` lists them:
+
+| Task | What it does |
+|---|---|
+| `setup` | One-time setup: JS dependencies, test browser and Android SDK packages |
+| `setup:js` | Install JS dependencies and build the shared workspace packages |
+| `setup:browser` | Download the headless Chromium used by the reader test and web screenshots |
+| `setup:android` | Install the Android SDK packages and the `carrel-test` emulator (into mise's `ANDROID_HOME`); `WITH_EMULATOR=0` skips the emulator |
+| `samples` | Download a small public-domain sample library into `data/sources` (`SAMPLES_SMALL=0` for all of it) |
+| `dev` | Run the server and worker on http://localhost:3000 against the dev database |
+| `dev:web` | Run the web app's Vite dev server (proxies the API to :3000; start `mise run dev` too) |
+| `db`, `db:down`, `db:reset`, `db:psql` | Manage the dev Postgres container (see above) |
+| `check` | Format check, lint and type-check the whole repo in one pass (`vp check`); `--fix` to fix |
+| `fmt` | Format the whole repo in place (`vp fmt`); `--check` to only report |
+| `lint` | Lint the whole repo (`vp lint`); `--fix` to apply fixes |
+| `typecheck` | Build the shared packages, then run `tsc` in every package and app |
+| `build` | Build every package and app (except the APK), dependencies first; cached by `vp` |
+| `test` | Run the tests (the server's API test starts a throwaway Postgres container) |
+| `image` | Build the server Docker image (tagged `carrel`) |
+| `emulator` | Start a headless Android test emulator (`carrel-test`); add `-- --window` for a window |
+| `apk` | Build the release-signed APK locally into `dist-apk/` |
+| `apk:eas` | Build the release APK on Expo Build (EAS) and download it to `dist-apk/`; `-- preview` for the preview profile |
+| `update` | Publish an over-the-air update (EAS Update) to the production channel: `mise run update -- "message"` |
+
+## Checks: format, lint and type-check
+
+The JavaScript toolchain is [Vite+](https://viteplus.dev) (`vp`), pinned in `mise.toml` and as the root `vite-plus` devDependency; mise still manages Node and pnpm.
+
+```sh
+mise run check               # format check, lint and type-check everything in one pass (vp check)
+mise run check --fix         # ...and fix what can be fixed; or `mise run fmt` / `mise run lint`
+mise run typecheck           # tsc in every package
+mise run build               # build all packages and apps, dependencies first (vp run, cached)
+```
+
+Workspace format and lint settings live in the root `vite.config.ts`; package `vite.config.ts` files hold only Vite and Vitest config. Linting is Oxlint with type-aware checks, and correctness findings are errors. Markdown files, `mise.toml`, the vendored foliate-js, generated files and Drizzle migrations are left alone by the formatter.
+
+`vp run <script>` runs a `package.json` script with Vite+'s task runner. From the root, `vp run -r build` runs it in every package in dependency order, and `vp run --filter @carrel/web build` in one package. The Android app builds with Expo and Metro (`mise run apk`), not Vite+, but `vp check` covers its code.
+
+## Tests
+
+```sh
+mise run test
+```
+
+This builds the shared packages, then runs each package's `test` script:
+
+- **Server** (`apps/server`): Vitest through `vp test run`. The API test starts a throwaway Postgres container, so Docker or Podman must be available. AI providers are mocked; no test makes a paid call.
+- **Reader** (`packages/reader`): render and read-along tests in headless Chromium (installed by `mise run setup:browser`).
+
+## Docker image
+
+`mise run image` builds the same image that `docker compose` uses, tagged `carrel`. To run the full stack in containers, see [Deploying](Deploying#option-1-docker-compose).
+
+## Android emulator
+
+```sh
+mise run emulator            # headless
+mise run emulator -- --window
+```
+
+This starts `carrel-test`, a Pixel 7 emulator on an Android 15 (API 35) Google APIs x86_64 image, creating it first if needed. It needs KVM (`/dev/kvm`).
+
+From the emulator, your machine's `localhost` is `10.0.2.2`, so connect the app to `http://10.0.2.2:3000` while `mise run dev` is running. Release builds allow plain HTTP only to `10.0.2.2` and `localhost`; every other server must use HTTPS.
+
+The mobile package also has Expo's own scripts: `pnpm --filter @carrel/mobile start` (`expo start`) and `pnpm --filter @carrel/mobile android` (`expo run:android`).
+
+## Building the Android app
+
+### Locally
+
+```sh
+mise run apk
+```
+
+This runs `expo prebuild --clean` and a Gradle release build, and writes a signed APK to `dist-apk/carrel-<version>.apk`. No Expo account is needed. Options: `SKIP_PREBUILD=1` reuses the existing `android/` folder, `SKIP_DEPS=1` skips rebuilding the workspace packages.
+
+The APK is signed with a release key kept outside the repository, in the Carrel config folder: `~/.config/carrel` by default, or wherever `CARREL_CONFIG_DIR` points. The first `mise run apk` creates `carrel-release.keystore` and its password file `keystore.env` there. Back up that folder and copy it to any machine you build releases on: Android only installs an update signed with the same key.
+
+### On Expo Build (EAS)
+
+```sh
+mise run apk:eas                          # build the signed APK on Expo Build -> dist-apk/carrel-<version>-eas.apk
+mise run update -- "Fix the reader font"  # ship JS/asset changes over the air to installed production builds
+```
+
+These need Expo access: `EXPO_TOKEN`, or a token in `expo.token` (chmod 600) in the Carrel config folder, or an `eas login` session. EAS signs with the same release key once it is uploaded as the project's Android credential, so EAS and local APKs install over each other.
+
+Updates only reach builds with the same native fingerprint: anything that changes native code or `app.config.ts` needs a new APK (bump `version` and `versionCode`). The full release flow, including forks, channels, rollbacks and signing, is on [Deploying](Deploying#android-app-releases).
+
+## Working with Claude Code
+
+The repository enables Expo's official Claude Code skills in `.claude/settings.json`.
+
+## Reporting bugs and requesting features
+
+Use [GitHub Issues](https://github.com/oddrationale/carrel/issues).
