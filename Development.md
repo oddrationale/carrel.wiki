@@ -90,6 +90,8 @@ The scripts use Docker when it works without sudo and Podman otherwise; set `CON
 | `test` | Run the tests (the server's API test starts a throwaway Postgres container) |
 | `image` | Build the server Docker image (tagged `carrel`) |
 | `emulator` | Start a headless Android test emulator (`carrel-test`); add `-- --window` for a window |
+| `emulator:ui` | Read or tap the app on the emulator over adb (see [Android emulator](#android-emulator)) |
+| `admin` | Check a running server's settings, AI spending and jobs (see [Checking a running server](#checking-a-running-server)) |
 | `apk` | Build the release-signed APK locally into `dist-apk/` |
 | `apk:eas` | Build the release APK on Expo Build (EAS) and download it to `dist-apk/`; `-- preview` for the preview profile |
 | `update` | Publish an over-the-air update (EAS Update) to the production channel: `mise run update -- "message"` |
@@ -119,6 +121,7 @@ This builds the shared packages, then runs each package's `test` script:
 
 - **Server** (`apps/server`): Vitest through `vp test run`. The API test starts a throwaway Postgres container, so Docker or Podman must be available. AI providers are mocked; no test makes a paid call.
 - **Reader** (`packages/reader`): render and read-along tests in headless Chromium (installed by `mise run setup:browser`).
+- **Admin CLI** (`apps/admin`): Vitest against a fake server; no network.
 
 ## Docker image
 
@@ -135,7 +138,46 @@ This starts `carrel-test`, a Pixel 7 emulator on an Android 15 (API 35) Google A
 
 From the emulator, your machine's `localhost` is `10.0.2.2`, so connect the app to `http://10.0.2.2:3000` while `mise run dev` is running. Release builds allow plain HTTP only to `10.0.2.2` and `localhost`; every other server must use HTTPS.
 
+To read or drive the app on the emulator (or a phone connected with adb) from the terminal, for example while testing a change:
+
+```sh
+mise run emulator:ui -- texts              # every text and label on screen
+mise run emulator:ui -- tap "Library"      # tap the element with that text or label (--last for the last match)
+mise run emulator:ui -- type "moby dick"   # type into the focused field
+mise run emulator:ui -- clear              # clear the focused field
+mise run emulator:ui -- shot screen.png    # save a screenshot
+```
+
 The mobile package also has Expo's own scripts: `pnpm --filter @carrel/mobile start` (`expo start`) and `pnpm --filter @carrel/mobile android` (`expo run:android`).
+
+## Checking a running server
+
+`mise run admin` checks a Carrel server from the terminal: your own deployment or the local dev server. It signs in as the owner through the API.
+
+```sh
+mise run admin -- check            # version, settings, voices, AI spending and active jobs
+mise run admin -- jobs             # active jobs: progress, spent against the ceiling, time left, why paused
+mise run admin -- jobs --all       # the 50 most recent jobs
+mise run admin -- job d827e7ea     # one job (an id prefix is enough)
+mise run admin -- books thousand   # books matching a search, with their ids
+mise run admin -- book 4a2f7c31    # a book's editions, read-along pairing and active jobs
+mise run admin -- spending         # this month's AI spending
+mise run admin -- save-key         # upload an OpenRouter key and test it
+mise run admin -- logout           # end the CLI's session
+```
+
+Add `--json` to any command for the raw API response. Every command only reads, except `save-key` and `logout`.
+
+The CLI needs the server address and the owner's login. Set `CARREL_URL`, `CARREL_EMAIL` and `CARREL_PASSWORD` in the environment, or put them in `~/.config/carrel/admin.env` (or in `$CARREL_CONFIG_DIR/admin.env`) and keep the file private:
+
+```sh
+# ~/.config/carrel/admin.env  (chmod 600)
+CARREL_URL=https://carrel.example.com
+CARREL_EMAIL=you@example.com
+CARREL_PASSWORD='your password'
+```
+
+The CLI signs in once and keeps that session's token in `admin-session.json` in the same folder, because the server allows only five sign-ins a minute. It shows up as "Carrel admin CLI" among your sessions. `save-key` reads `openrouter.key` from that folder by default; pass a path, or `-` for stdin.
 
 ## Building the Android app
 
