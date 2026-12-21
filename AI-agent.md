@@ -1,6 +1,8 @@
 # AI agent
 
-The design for Carrel's AI: a separate agent that uses the library app as a tool. Decided in December 2026, not built yet. It replaces the AI parts of [Technical design](Technical-design#ai-layer) (the built-in librarian and the AI workflows) and, once built, the narration and read-along pipeline described in [Narration and read-along](Narration-and-read-along). Work is tracked in [GitHub issues](https://github.com/oddrationale/carrel/issues).
+The design for Carrel's AI: agents that use the library app as a tool. Decided in December 2026. It replaces the AI parts of [Technical design](Technical-design#ai-layer) (the built-in librarian and the AI workflows) and the narration and read-along pipeline described in [Narration and read-along](Narration-and-read-along). Work is tracked in [GitHub issues](https://github.com/oddrationale/carrel/issues); the order is under [Plan](#plan).
+
+**MCP first.** Every AI feature is first built and proven with an outside agent, such as Claude Code or Codex, connected to Carrel's [MCP server](#mcp-server). Carrel serves the tools, the skills and the long-running tasks; the outside agent brings the model, runs the skills and pays for its own AI work. Once that works end to end, the built-in librarian is built on the same MCP server and the same skills (decided on 2026-12-21).
 
 ## The idea
 
@@ -8,7 +10,7 @@ Carrel splits into two layers.
 
 **The library app manages your library and nothing else.** It imports, stores and organizes books and every file that belongs to them; it reads, plays and keeps your places; it makes, reviews and manages flashcards; it searches. It has no AI features of its own, with one kind of exception: representations of a book that the library itself keeps, such as embeddings for meaning search (see [Library model](#library-model)).
 
-**The agent is a layer on top.** It is Carrel's AI librarian: a LangChain deep agent that acts on your behalf through the app's API, with:
+**Agents are a layer on top.** First an outside agent you already use (Claude Code, Codex), then Carrel's own AI librarian: a LangChain deep agent that acts on your behalf through the app's MCP server, with:
 
 - its own **memory** for each user;
 - its own **sandbox** for each user, with tools for audio and ebooks (ffmpeg, ebook conversion and so on) and access to that user's library files;
@@ -20,14 +22,17 @@ Because it combines tools rather than running fixed features, it can take on ope
 
 | Question | Decision |
 |---|---|
-| Who does AI work | Only the agent. The app does none. |
-| How AI appears in the app | Turning AI on in Settings shows the chat. It can also show buttons such as **Make an audiobook**, but a button only opens a new chat thread with a prepared prompt; everything after that happens in the chat. |
-| How the agent acts | Through the same REST API as the apps, as the signed-in user, plus access to that user's library files in its sandbox. |
+| Who does AI work | Only agents: first an outside agent connected over MCP, later the built-in librarian. The app does none. |
+| Order | MCP first. Tools, skills and tasks are built for outside agents and tested with Claude Code and Codex; the built-in librarian comes after and reuses them. |
+| MCP and the AI setting | The MCP server is not behind the AI setting. It makes no AI calls itself; it gives an outside agent access to the library, the skills and the tasks. Access needs a token the owner created. |
+| Where paid work runs | On the agent's side, with the agent's own model and provider keys. Carrel never calls an AI provider for MCP work. Skills record what they spent in the provenance of what they add. |
+| How AI appears in the app | Turning AI on in Settings shows the built-in librarian's chat (stage 4). It can also show buttons such as **Make an audiobook**, but a button only opens a new chat thread with a prepared prompt; everything after that happens in the chat. Until then the app shows what agents made (editions, summaries, notes, cards, with their provenance) and how to connect one. |
+| How the agent acts | Through Carrel's MCP server, as the user who created its token. The built-in librarian uses the same server with a short-lived token, plus that user's library files in its sandbox. |
 | Language and framework | TypeScript, on Deep Agents (JS), in this monorepo. |
 | Where it runs | Self-hosted first, next to Carrel. LangSmith Managed Agents comes later as an optional backend. |
 | Cost approval | Lives in the agent's skills and instructions: make an estimate, show it, ask, and only then start. Not enforced in code for now; the provider key's own spending cap is the backstop. |
-| Spending | Still recorded and shown in the app, as an information-only dashboard. No monthly limit or job ceiling stops anything, for now. |
-| Built-in pipelines | Removed. Narration, read-along sync and conversions become skills, and a skill can bundle scripts that run in the sandbox. |
+| Spending | Recorded and shown in the app, as an information-only dashboard, from the costs skills write into provenance (and, later, the built-in librarian's own usage). No monthly limit or job ceiling stops anything, for now. |
+| Built-in pipelines | Removed. The narration job goes first, in stage 2, before its skill exists; narration comes back as a skill in stage 3. Read-along sync and conversions become skills too, and a skill can bundle scripts that run where the agent runs. |
 | Embeddings | Made and stored by the app as library data. The embedder is pluggable: a local model running on the server is the default, and an API model is an option. Each vector records which model made it, because changing models means re-embedding. |
 | Chat entry points | As in the reviewed design: the sparkle in the top bar on Library and Study, and **Ask Carrel** on the book page. The agent's default name is Carrel. |
 | Sandbox | One locked-down Docker container per user. MicroVM sandboxes (Firecracker, libkrun) need `/dev/kvm`, which typical VPSes, including the reference server, don't have. gVisor (`runsc`) can add isolation without KVM. |
@@ -38,8 +43,9 @@ Because it combines tools rather than running fixed features, it can take on ope
 flowchart TB
   web["Web app"]
   android["Android app"]
+  ext["Outside agent<br/>Claude Code, Codex<br/>runs skills on its own machine"]
   subgraph carrel["Carrel (library app)"]
-    api["Server · REST API<br/>library, files, flashcards<br/>agent chat front door"]
+    api["Server · REST API and MCP<br/>library, files, flashcards<br/>tools · skills · tasks<br/>agent chat front door"]
     worker["Worker · import, scans"]
   end
   subgraph agent["Agent service (self-hosted profile)"]
@@ -52,8 +58,9 @@ flowchart TB
   ai["AI providers (OpenRouter)"]
   web --> api
   android --> api
+  ext -->|"MCP with an access token"| api
   api <--> da
-  da -->|"REST as the user"| api
+  da -->|"MCP as the user"| api
   da --> sandbox
   sandbox -.-> files
   sandbox --> proxy --> ai
@@ -65,7 +72,7 @@ flowchart TB
 
 - **The apps talk only to Carrel.** Chat goes to Carrel's API, which forwards it to the configured agent backend. The apps never hold an agent credential, and switching backends is a server setting.
 - **The chat UI** uses `useStream` from `@langchain/react` with a custom transport: each run is a `POST` to Carrel that returns the graph's server-sent events. On Android it uses `expo/fetch` (see [Chat client](#chat-client)).
-- **The agent calls Carrel as the user.** Each run gets a short-lived token scoped to that user, so the agent can do exactly what the user can do in the app, no more.
+- **Agents call Carrel as the user.** An outside agent uses an access token the owner created (read, or read and write). The built-in librarian gets a short-lived token for each run. Either way an agent can do what that user can do in the app, no more.
 - **The sandbox never holds secrets.** Skill scripts that call a provider (text to speech, transcription) reach it through an egress proxy in the agent service that adds the key on the way out and allows only known hosts, the same approach as LangSmith's managed sandboxes. Everything else has no network.
 
 ### Runtime profiles
@@ -105,6 +112,39 @@ What the spike showed the chat needs:
 - **Keep-alive events.** A reverse proxy may close a server-sent-events response that stays quiet too long, so the chat API sends a small event about every 15 seconds during long tool calls.
 - **History and rejoining from Carrel.** A custom transport streams runs but doesn't load past messages. Carrel serves the thread list, the history and the state of a run still in progress, so the app can show it after coming back from the background.
 
+## MCP server
+
+Carrel serves an MCP server at `/mcp` (Streamable HTTP) on the same domain as the apps. It is how agents use the library: outside agents now, the built-in librarian later.
+
+- **SDK and protocol.** The official TypeScript SDK v2 (`@modelcontextprotocol/server`, `createMcpHandler`) mounted in Hono. One URL serves clients on the 2025 protocol versions (with the `initialize` handshake) and on 2026-07-28 (stateless, `server/discover`).
+- **Sign-in.** Access tokens the owner creates in Settings → Connections, each named, read or read and write, with its last use, and revocable. Claude Code and Codex send one as a bearer token. OAuth for connectors such as claude.ai and ChatGPT follows ([#24](https://github.com/oddrationale/carrel/issues/24)).
+- **Not behind the AI setting.** The server makes no AI calls, so it works with AI off. What an outside agent spends on its model or on text to speech is its own; skills record it in provenance so the spending dashboard can show it.
+- **Tools.** Read: search (catalog, full text, transcripts, later meaning search), a book with its editions, places and how far you are, chapter and passage text with citations (never a whole book in one call), transcripts, summaries and notes, decks and cards. Write (read-and-write tokens): flashcards, shelves, summaries and notes with versions, edition settings, and adding files. Removing books or editions isn't offered at first.
+- **Files go around the tool calls.** A tool returns a short-lived download link (an EPUB, an audiobook's tracks) or an upload link. The agent transfers the file with its own HTTP client, then calls a tool such as "add edition", "add chapter audio", "add read-along" or "add transcript" with the upload id (the two-step upload from [#58](https://github.com/oddrationale/carrel/issues/58)).
+- **Tasks** (the `io.modelcontextprotocol/tasks` extension). Server work that can take minutes, such as adding a large audiobook, a library scan, a backup, and later building embeddings or an export, returns a task the client polls, when the client declared the extension. Tasks are Carrel jobs, so they also show in the apps and survive a restart. Other clients get an ordinary result: the tool starts the job, returns its id, and a job-status tool reports on it. Calls without a task send progress and stay well under five minutes, Codex's default tool timeout.
+- **Skills** (the `io.modelcontextprotocol/skills` extension). The repo's `skills/` folder holds each skill in the [Agent Skills](https://agentskills.io) format (`SKILL.md`, references, scripts) and ships in the server image. The server lists every file with its SHA-256 digest. For clients without the extension, the same folder can be downloaded from Settings → Connections and installed where that agent reads skills.
+- **Scripts run where the agent runs.** For Claude Code or Codex that's the owner's computer; for the built-in librarian, its sandbox. Each skill lists what its scripts need (ffmpeg, Python packages). Hosts ask before running a script from an MCP skill, and Claude Code doesn't honour `allowed-tools` or `!` commands in one, so skills don't rely on them.
+- **Long work survives the session.** A skill that runs for hours (narration took about 7 hours for one long book) keeps its progress in a work folder, can resume, and adds each chapter's audio as it finishes.
+
+Client support in December 2026:
+
+| Client | Protocol 2026-07-28 | Tasks | Skills over MCP | Sign-in |
+|---|---|---|---|---|
+| Claude Code | Yes (falls back to the older handshake) | Yes (2.1.304+); a task runs in the background and shows in `/tasks` | Yes (generally available in 2.1.353) | Header with a bearer token |
+| Codex CLI | Behind the `mcp_2026_07_28` feature flag | In the next release (0.180, alpha now), with the flag | No: install the skills folder instead | `--bearer-token-env-var` |
+| claude.ai, VS Code Copilot | – | claude.ai: yes | Yes | OAuth ([#24](https://github.com/oddrationale/carrel/issues/24)) |
+
+## Plan
+
+Each stage ends with something the owner can use. Issue numbers link to GitHub.
+
+1. **Library model** ([#56](https://github.com/oddrationale/carrel/issues/56)). Built: editions with provenance, chapter audio, choosing editions, removing editions, derived content with versions, read-along and transcripts as library data, uploads. Still open: EPUB 3 media overlays ([#31](https://github.com/oddrationale/carrel/issues/31)) and meaning search ([#34](https://github.com/oddrationale/carrel/issues/34)).
+2. **MCP server and the first skills** ([#84](https://github.com/oddrationale/carrel/issues/84)). Access tokens and Settings → Connections ([#85](https://github.com/oddrationale/carrel/issues/85)); the MCP server ([#23](https://github.com/oddrationale/carrel/issues/23)) with read tools, then write tools ([#65](https://github.com/oddrationale/carrel/issues/65), [#35](https://github.com/oddrationale/carrel/issues/35)) and file tools ([#69](https://github.com/oddrationale/carrel/issues/69)); tasks ([#86](https://github.com/oddrationale/carrel/issues/86)); skills served over MCP with the download fallback ([#87](https://github.com/oddrationale/carrel/issues/87)); removing the built-in narration job ([#73](https://github.com/oddrationale/carrel/issues/73)); the flashcards ([#33](https://github.com/oddrationale/carrel/issues/33)) and summaries and chapter notes ([#78](https://github.com/oddrationale/carrel/issues/78)) skills. *Gate:* from both Claude Code and Codex, make flashcards and chapter notes for a book, and see them in the apps.
+3. **Audio skills over MCP.** Transcription ([#29](https://github.com/oddrationale/carrel/issues/29)), read-along sync ([#30](https://github.com/oddrationale/carrel/issues/30)) and narration ([#70](https://github.com/oddrationale/carrel/issues/70)) as skills with scripts, and the spending dashboard ([#74](https://github.com/oddrationale/carrel/issues/74)). Meaning search ([#34](https://github.com/oddrationale/carrel/issues/34)) can run alongside. *Gate:* an audiobook narrated and synced entirely through Claude Code, and read-along working on books owned in both forms.
+4. **The built-in librarian** ([#28](https://github.com/oddrationale/carrel/issues/28)). The agent service on the same MCP server and skills ([#62](https://github.com/oddrationale/carrel/issues/62)), the chat API ([#63](https://github.com/oddrationale/carrel/issues/63)) and chat ([#32](https://github.com/oddrationale/carrel/issues/32)), memory ([#68](https://github.com/oddrationale/carrel/issues/68)), model settings ([#36](https://github.com/oddrationale/carrel/issues/36)), the sandbox and egress proxy ([#66](https://github.com/oddrationale/carrel/issues/66), [#67](https://github.com/oddrationale/carrel/issues/67)), AI buttons ([#72](https://github.com/oddrationale/carrel/issues/72)), then voice ([#82](https://github.com/oddrationale/carrel/issues/82), [#83](https://github.com/oddrationale/carrel/issues/83)) and the managed profile ([#75](https://github.com/oddrationale/carrel/issues/75)). The AI setting and the provider key come back to the app here, for the built-in librarian.
+
+**Settings until stage 4.** With the narration job gone, the app makes no AI calls, so Settings → AI gives way to **Connections** (the MCP address, access tokens, how to connect Claude Code or Codex, the skills download) and, in stage 3, **Spending**. The old AI settings, voice and narration endpoints keep answering for installed Android apps.
+
 ## Library model
 
 The agent design needs a richer library model, which is worth doing on its own. A book can hold:
@@ -130,9 +170,9 @@ Derived content shows on the book page and is included in the library export. Th
 
 ## Skills
 
-Skills hold the workflows and their rules, and can bundle scripts that run in the sandbox. Each one that spends money starts with an estimate and asks before doing paid work.
+Skills hold the workflows and their rules, and can bundle scripts. They live in the repo's `skills/` folder and reach agents through the [MCP server](#mcp-server); their scripts run where the agent runs (the owner's computer for Claude Code or Codex, the sandbox for the built-in librarian). Each one that spends money starts with an estimate, asks before doing paid work, and records the cost in the provenance of what it adds.
 
-- **Narration:** pick voices, estimate, ask, then run the skill's scripts: split the text, call text to speech chapter by chapter with word timings, assemble the audiobook with ffmpeg, and add it as a new audiobook version with read-along data. This replaces today's narration job.
+- **Narration:** pick voices, estimate, ask, then run the skill's scripts: split the text, call text to speech chapter by chapter with word timings, assemble the audiobook with ffmpeg, and add it as a new audiobook version with read-along data, chapter by chapter so a long run can resume. It replaces the narration job, which is removed in stage 2.
 - **Read-along sync:** align an existing audiobook with its ebook (transcribe if needed, then align).
 - **Summaries and chapter notes:** summarise the whole book, a chapter, a range or "everything up to where I am", in a chosen style (short summary, chapter-by-chapter notes, study guide). It avoids spoilers past your position unless you ask, estimates and asks first for long books, and saves the result as derived content ([#78](https://github.com/oddrationale/carrel/issues/78)).
 - **Flashcards:** draft cards following the twenty rules of formulating knowledge and save them to the book's deck as ordinary cards, with no AI label and no accept step.
@@ -140,11 +180,14 @@ Skills hold the workflows and their rules, and can bundle scripts that run in th
 
 ## What changes
 
-- The built-in librarian (top-bar sparkle and **Ask Carrel** button), the narration job and the read-along job are replaced by the agent and its skills. The voice, estimate and spending APIs stay for older Android apps (API changes are additive) but stop being how AI work starts.
-- Two rules change once this is built: "heavy jobs start only after you approve a cost ceiling" becomes "the agent asks before paid work", and spending becomes an information-only dashboard with no monthly limit or ceiling enforced. [Product overview](Product-overview#principles) and the repo's `AGENTS.md` get updated then.
-- The MCP endpoint stays a separate surface for outside AI tools.
+- The narration job and its screens (Make an audiobook, the cost approval sheet, the job card) are removed in stage 2. Existing narrated editions and their read-along keep working. The voice, estimate and spending APIs keep answering for older Android apps (API changes are additive) but no longer start anything.
+- The built-in librarian (top-bar sparkle and **Ask Carrel** button) comes in stage 4, as an agent on the MCP server.
+- Two rules change: "heavy jobs start only after you approve a cost ceiling" becomes "the agent asks before paid work", and spending becomes an information-only dashboard with no monthly limit or ceiling enforced. [Product overview](Product-overview#principles) and the repo's `AGENTS.md` are updated as these land.
+- The MCP endpoint is no longer a side surface: it is how every agent, outside or built in, uses Carrel.
 
 ## Open questions
+
+- **Skills over MCP is in beta** and Codex doesn't support it yet; the download fallback covers that, and it is worth checking each release.
 
 - **Memory and CPU:** the reference server has 2 vCPUs and about 7 GB of RAM for Carrel, Postgres, the agent and sandboxes running ffmpeg. Sandboxes should start on demand and stop when idle.
 - **Sandbox lifetime:** how long a user's container and scratch files live, and how big scratch may grow.

@@ -1,6 +1,6 @@
 # Narration and read-along
 
-> **Planned change:** narration and read-along will become skills of the [AI agent](AI-agent) instead of an app job. This page describes what is built today.
+> **Planned change:** the narration job described here is being removed ([#73](https://github.com/oddrationale/carrel/issues/73)); narration and read-along sync come back as skills that agents run over Carrel's MCP server (see [AI agent](AI-agent#plan)). Read-along in the reader, and narrated editions already made, stay. This page describes what was built.
 
 AI narration and read-along were pulled forward from Phase 3 and built in December 2026 (decided on 2026-12-19). This page is the plan they were built from, updated where the code now differs. It extends the [First build plan](First-build-plan); where they differ for these features, this page wins. What was built differently or added is listed under [API changes](API-changes#narration-and-read-along).
 

@@ -8,7 +8,7 @@ Carrel is a self-hosted home for every book you own, in text or audio. It works 
 
 It treats a book as one thing, whatever form it comes in. When you own the ebook and the audiobook of the same title, Carrel knows they belong together. You can switch between reading and listening without losing your place, or follow the text while the narration plays.
 
-> **Planned change:** AI is moving to a separate agent with its own memory and sandbox that uses the library as a tool, instead of AI features built into the app. See [AI agent](AI-agent).
+> **Planned change:** AI is moving out of the app into agents that use the library as a tool through Carrel's MCP server: first outside agents such as Claude Code and Codex, then a built-in librarian with its own memory and sandbox. The built-in narration job is being removed in the meantime. See [AI agent](AI-agent).
 
 AI is built in, in three ways:
 
@@ -524,9 +524,12 @@ What Claude can do through it:
 | See your reading state | "What am I reading right now, and how far along am I?" |
 | Add things, with permission | "Make flashcards from my notes on chapter 3 and add them to the deck." "Add a note to this passage." "Put these five books on a 'Stoicism' shelf." |
 
+Since December 2026 the endpoint is also how agents do AI work for the library: an outside agent such as Claude Code or Codex gets Carrel's skills (flashcards, summaries and chapter notes, later transcription, read-along sync and narration) and long-running tasks through it, and adds what it makes back to the library. See [AI agent → MCP server](AI-agent#mcp-server).
+
 Requirements:
 
-- **Read-only by default.** Write access (notes, flashcards, shelves, tags) is a separate permission granted per connection.
+- **Not behind the AI setting.** The endpoint makes no AI calls itself; whatever the agent spends is its own, and is recorded on what it adds.
+- **Read-only by default.** Write access (flashcards, shelves, summaries and notes, new files) is a separate permission: a read-and-write access token, or later an OAuth grant per connection.
 - **Citations.** Every passage returned carries the book, position and a link that opens the app at that spot.
 - **Sensible limits.** Claude gets passages and chapters, not whole books in one call.
 - **Per-connection control.** The owner can see each connected client, what it accessed recently, and revoke it.

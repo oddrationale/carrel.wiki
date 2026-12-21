@@ -324,11 +324,15 @@ The endpoints built so far are listed in the [First build plan](First-build-plan
 
 ### MCP server
 
-- Served at `/mcp` over the Streamable HTTP transport, using the official MCP TypeScript SDK.
-- Tools are generated from the service layer. Read tools are available to any connected client; write tools appear only when the owner grants write access to that client.
-- Passage tools return text with a citation (book, chapter, locator) and a deep link (`https://<host>/open?...`) that opens the app at that spot.
-- Size limits: passages and chapters, never a whole book in one call. Paid tools (narration, transcription) are not exposed over MCP at launch.
-- Reachable from Claude.ai, Claude Desktop and Claude Code because Carrel runs at a public domain (see Deployment).
+The full design is on [AI agent → MCP server](AI-agent#mcp-server): since December 2026 the MCP server is how every agent uses Carrel, outside agents first and the built-in librarian later. In short:
+
+- Served at `/mcp` over Streamable HTTP with the official MCP TypeScript SDK v2, for clients on the 2025 protocol versions and on 2026-07-28.
+- Not behind the AI setting: it makes no AI calls itself. Agents pay for their own model and provider calls.
+- Tools call the same service layer as the REST routes. Read tools work with any access token; write tools need a read-and-write token (later, an OAuth grant).
+- Passage tools return text with a citation (book, chapter, locator) and a deep link (`https://<host>/open?...`) that opens the app at that spot. Passages and chapters, never a whole book in one call.
+- Files move through short-lived download and upload links, not through tool calls.
+- Long server work runs as MCP tasks (the Tasks extension) backed by Carrel jobs; Carrel's skills are served with the Skills extension.
+- Reachable from Claude Code, Codex and, with OAuth, claude.ai, because Carrel runs at a public domain (see Deployment).
 
 ### Sign-in
 
@@ -336,7 +340,7 @@ The endpoints built so far are listed in the [First build plan](First-build-plan
 |---|---|
 | Owner in the web app | Password plus optional passkey; sessions in secure cookies |
 | Owner in the Android app | Same sign-in in an in-app browser; the app receives a long-lived device token, revocable from the devices list |
-| Scripts | Personal API tokens, scoped read or read/write |
+| Scripts and agents such as Claude Code and Codex | Access tokens, scoped read or read and write, created in Settings → Connections (built first, for MCP) |
 | Claude.ai and other remote MCP clients | OAuth 2.1 with dynamic client registration, as the MCP authorization spec requires; the owner approves each client and its scopes on a consent screen |
 
 Better Auth is the candidate library because it covers passwords, passkeys, API keys and acting as an OAuth provider in one MIT-licensed package; the spike confirms its MCP OAuth support against Claude.ai's connector flow.
