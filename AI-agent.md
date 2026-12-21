@@ -8,7 +8,7 @@ Carrel splits into two layers.
 
 **The library app manages your library and nothing else.** It imports, stores and organizes books and every file that belongs to them; it reads, plays and keeps your places; it makes, reviews and manages flashcards; it searches. It has no AI features of its own, with one kind of exception: representations of a book that the library itself keeps, such as embeddings for meaning search (see [Library model](#library-model)).
 
-**The agent is a layer on top.** It's a LangChain deep agent that acts on your behalf through the app's API, with:
+**The agent is a layer on top.** It is Carrel's AI librarian: a LangChain deep agent that acts on your behalf through the app's API, with:
 
 - its own **memory** for each user;
 - its own **sandbox** for each user, with tools for audio and ebooks (ffmpeg, ebook conversion and so on) and access to that user's library files;
@@ -28,6 +28,7 @@ Because it combines tools rather than running fixed features, it can take on ope
 | Cost approval | Lives in the agent's skills and instructions: make an estimate, show it, ask, and only then start. Not enforced in code for now; the provider key's own spending cap is the backstop. |
 | Spending | Still recorded and shown in the app, as an information-only dashboard. No monthly limit or job ceiling stops anything, for now. |
 | Built-in pipelines | Removed. Narration, read-along sync and conversions become skills, and a skill can bundle scripts that run in the sandbox. |
+| Embeddings | Made and stored by the app as library data. The embedder is pluggable: a local model running on the server is the default, and an API model is an option. Each vector records which model made it, because changing models means re-embedding. |
 | Chat entry points | As in the reviewed design: the sparkle in the top bar on Library and Study, and **Ask Carrel** on the book page. The agent's default name is Carrel. |
 | Sandbox | One locked-down Docker container per user. MicroVM sandboxes (Firecracker, libkrun) need `/dev/kvm`, which typical VPSes, including the reference server, don't have. gVisor (`runsc`) can add isolation without KVM. |
 
@@ -63,7 +64,7 @@ flowchart TB
 ```
 
 - **The apps talk only to Carrel.** Chat goes to Carrel's API, which forwards it to the configured agent backend. The apps never hold an agent credential, and switching backends is a server setting.
-- **The chat UI uses `useStream`** from `@langchain/react` with a small adapter pointed at Carrel, in the web app and in the Android app (with Expo's streaming `fetch`).
+- **The chat UI** is `useStream` from `@langchain/react` or CopilotKit, still to be decided (see [Chat client](#chat-client)).
 - **The agent calls Carrel as the user.** Each run gets a short-lived token scoped to that user, so the agent can do exactly what the user can do in the app, no more.
 - **The sandbox never holds secrets.** Skill scripts that call a provider (text to speech, transcription) reach it through an egress proxy in the agent service that adds the key on the way out and allows only known hosts, the same approach as LangSmith's managed sandboxes. Everything else has no network.
 
@@ -81,6 +82,22 @@ One agent definition, with the parts that differ by host supplied by a runtime p
 | How Carrel reaches it | Internal service on the Compose network | Agent Server API in "backend identity" mode (Carrel passes the user's id) |
 
 The managed profile sends library files to LangSmith, so it has to be something the owner turns on knowingly. The official Agent Server needs a paid licence to self-host, so the self-hosted profile doesn't use it: Carrel runs the graph itself and exposes the small chat API the `useStream` adapter needs.
+
+### Chat client
+
+Two options were researched in December 2026.
+
+| | `useStream` with a custom transport | CopilotKit (AG-UI) |
+|---|---|---|
+| Backend | One Hono route that streams the graph's output (`FetchStreamTransport`) | Its runtime mounts in Hono, but reaching a TypeScript LangGraph agent without an Agent Server needs our own AG-UI adapter, including interrupts |
+| Web | Official LangChain package | Good, with ready-made components |
+| Android (Expo) | Not confirmed in React Native; needs a spike with `expo/fetch` | Has a React Native SDK, but no Expo example and open bugs with Expo's streaming `fetch` |
+| Thread list | Ours to build | Ours to build too, unless we pay for CopilotKit Intelligence |
+| Extra weight | None | A heavy runtime, telemetry on by default (can be turned off) |
+| Managed backend later | Point it at the LangSmith deployment | Point it at the LangSmith deployment |
+| Maturity | Stable | Very frequent releases, 2.0 in release candidates |
+
+The research leans to `useStream`, with CopilotKit as the fallback if `useStream` can't stream on Android.
 
 ## Library model
 
@@ -113,15 +130,16 @@ Skills hold the workflows and their rules, and can bundle scripts that run in th
 
 - **Memory and CPU:** the reference server has 2 vCPUs and about 7 GB of RAM for Carrel, Postgres, the agent and sandboxes running ffmpeg. Sandboxes should start on demand and stop when idle.
 - **Sandbox lifetime:** how long a user's container and scratch files live, and how big scratch may grow.
-- **`useStream` on Android:** it should work with Expo's streaming `fetch`, but nobody has confirmed it yet.
+- **Chat client on Android:** whether `useStream` streams with Expo's `fetch` (long runs, stop, interrupts) decides between it and CopilotKit.
 - **More than one user:** the design is per user from the start, but Carrel is single-user today.
-- **Embedding model:** a small local model on the server's CPU (free, private, no AI switch needed, but uses CPU and RAM and is less accurate) or a provider API (better results, costs a little, sends book text out). To be settled by a spike on the reference server.
+- **Default local embedding model:** a spike on the reference server compares a few small local models (speed, RAM, search quality on real books) with one API model.
 
 ## Sources
 
 - [LangSmith Managed Agents](https://www.langchain.com/blog/langsmith-managed-agents) (December 2026) and its [docs](https://docs.langchain.com/langsmith/python/managed-agents-overview)
 - [Design agent](https://github.com/langchain-ai/design-agent), especially its architecture and self-hosting docs
 - [Deep Agents for JavaScript](https://docs.langchain.com/oss/javascript/deepagents/overview): backends, sandboxes, skills, interrupts
-- [`@langchain/react`](https://reference.langchain.com/javascript/langchain-react) (`useStream`, custom adapters)
+- [`@langchain/react`](https://reference.langchain.com/javascript/langchain-react) (`useStream`) and its [custom transport](https://github.com/langchain-ai/langgraphjs/blob/main/libs/sdk-react/docs/custom-transport.md)
+- [CopilotKit for React Native](https://docs.copilotkit.ai/react-native), [deep agents with AG-UI](https://docs.langchain.com/oss/javascript/deepagents/ag-ui) and [ag-ui #952](https://github.com/ag-ui-protocol/ag-ui/issues/952) (no in-process TypeScript LangGraph agent yet)
 - [Standalone Agent Server](https://docs.langchain.com/langsmith/deploy-standalone-server) (licence requirement for self-hosting)
 - [gVisor platforms](https://gvisor.dev/docs/architecture_guide/platforms/) (systrap needs no KVM)
