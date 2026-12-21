@@ -123,6 +123,30 @@ This builds the shared packages, then runs each package's `test` script:
 - **Reader** (`packages/reader`): render and read-along tests in headless Chromium (installed by `mise run setup:browser`).
 - **Admin CLI** (`apps/admin`): Vitest against a fake server; no network.
 
+## CI and releases
+
+GitHub Actions runs two workflows from `.github/workflows/`:
+
+- **CI** (`ci.yml`) on every pull request and push to `main`: installs the tools from `mise.toml` (without Java and the Android SDK), builds the shared packages, then runs `mise run check`, `mise run typecheck` and `mise run test`. The API test uses the runner's Docker for Postgres.
+- **Release** (`release.yml`) on a version tag such as `v0.4.0`:
+  - builds the server image for amd64 and arm64 and pushes it to `ghcr.io/oddrationale/carrel` with the tags `0.4.0`, `0.4` and `latest` (the image reports the version through `CARREL_VERSION`);
+  - builds the Android APK signed with the release key;
+  - creates a GitHub release for the tag with generated notes and the APK attached.
+
+  Starting it by hand (**Actions → Release → Run workflow**) is a dry run: it builds the image and the APK, keeps the APK as a workflow artifact, and publishes nothing.
+
+To release, make sure `main` is green, then tag and push:
+
+```sh
+git tag v0.4.0 && git push origin v0.4.0
+```
+
+The APK's own version comes from `apps/mobile/package.json` and `versionCode` in `app.config.ts`, so bump those first when the release includes a new APK.
+
+The release key lives in four repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. They hold the same key as `carrel-release.keystore` in the Carrel config folder, so release APKs update apps installed from local or EAS builds. Forks don't get these secrets; a fork's release builds need its own key.
+
+The first push to GHCR creates the package as private. Make it public once under the package's settings on GitHub so self-hosters can pull it without logging in.
+
 ## Docker image
 
 `mise run image` builds the same image that `docker compose` uses, tagged `carrel`. To run the full stack in containers, see [Deploying](Deploying#option-1-docker-compose).
