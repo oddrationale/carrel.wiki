@@ -43,7 +43,7 @@ packages/reader foliate-js based EPUB reader: a framework-free module used by th
 
 Tooling rules for everyone (the first build was written by several coding agents working in one checkout):
 
-- pnpm workspaces, `node-linker=hoisted` (Expo-friendly). Node 26 was installed locally; the Docker image targets Node 24 LTS.
+- pnpm workspaces, `node-linker=hoisted` (Expo-friendly; dropped later for pnpm's default isolated layout, see [#3](https://github.com/oddrationale/carrel/issues/3)). Node 26 was installed locally; the Docker image targets Node 24 LTS.
 - **Several agents share this checkout. Always run installs as** `flock /tmp/carrel-pnpm.lock pnpm install` (or `flock /tmp/carrel-pnpm.lock pnpm --filter <pkg> add <dep>`). Never delete the root `node_modules` or `pnpm-lock.yaml`.
 - Only edit files inside your own app/package, plus the shared files explicitly assigned to you. If you need a contract change, add it to `packages/shared` additively (never rename/remove fields) and note it on [API changes](API-changes).
 - Do not `git commit`; the orchestrator commits.
