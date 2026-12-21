@@ -35,6 +35,13 @@ All paths are under `/api/v1`.
 | POST `/derived/:id/versions` | `DerivedItemDetail` | Make it again: a new version; older ones are kept until removed. |
 | PATCH `/derived/:id` | `DerivedItemDetail` | Rename, or change `reaches`. |
 | DELETE `/derived/:id` | `{ ok }` | Remove the item and every version. |
+| GET `/connections` | `ConnectionsResponse` | The MCP address (`mcpUrl`), the skills this server offers and where to download them. |
+| GET `/access-tokens` | `{ items: AccessToken[] }` | Access tokens for agents and scripts: `{ id, name, scope: read\|write, hint, createdAt, lastUsedAt?, lastClient? }`. `hint` is the last four characters. |
+| POST `/access-tokens` | `{ item, token }` (201) | Make a token (`{ name, scope }`). The token (`crl_…`) is only ever returned here; the server keeps a hash. 409 `too_many` past 50. |
+| DELETE `/access-tokens/:id` | `{ ok }` | Revoke a token. It and every file link made with it stop working at once. |
+| GET `/access-tokens/activity` | `{ items: TokenActivityItem[] }` | What agents changed, newest first (kept for 90 days): `{ id, tokenName, client?, tool, summary, bookId?, bookTitle?, createdAt }`. |
+| GET `/skills.zip` | file | The skill folders, for agents that load skills from disk. |
+| POST `/mcp` | MCP | Not under `/api/v1`. The MCP server; needs an access token. See [MCP server](AI-agent#mcp-server). |
 | DELETE `/derived/:id/versions/:version` | `DerivedItemDetail` | Remove one version. 409 `only_version` for the last one. |
 
 ## New optional fields
@@ -69,7 +76,17 @@ All paths are under `/api/v1`.
   - `GET /search`: `transcripts=true` also returns transcript passages, which carry `Passage.audioMs?` (play from
     there). Without it, results are as before.
 
+- `Provenance.agent?`: the agent that made something, e.g. "Claude Code". With it, AI-made means `model` **or** `agent` is set.
+
 ## Semantics worth knowing
+
+- **Access tokens** (`Authorization: Bearer crl_…`, never in a URL or cookie) reach `/mcp` and a fixed list of REST
+  endpoints: reading the library, and, with a `write` token, adding and changing cards, shelves, editions, derived
+  content, read-along and transcripts, starting a scan or a backup. Everything else (settings, tokens, sources,
+  backup files, the trash, removing anything) answers 403 `forbidden`. A `read` token gets 403 for every change.
+- **File links**: `/files/:id`, `/derived/:id/content` and `POST /uploads` also accept `?k=<key>`, a signed link made by
+  an MCP tool. It works for an hour, for that one file (an upload link takes any number of files), and stops when its
+  token is revoked.
 
 - **Auth**: `Authorization: Bearer`, the `carrel_session` cookie, or `?t=<token>` (only on GET `/files/*`,
   `/books/:id/cover`, `/editions/*`, `/events`). Login with `kind: 'web'` (default) also sets the cookie;
@@ -105,7 +122,7 @@ All paths are under `/api/v1`.
   `keep_separate` just close the item. `find_details` items can only be dismissed in this build.
 - **SSE** (`GET /events`): events `hello` (on connect), `job` (`Job`), `library` (`{ reason, bookId? }`, reasons:
   `imported`, `progress`, `book_updated`, `book_deleted`, `book_trashed`, `book_restored`, `sources`, `needs_look`, `edition_added`, `edition_changed`,
-  `edition_removed`, `derived_changed`). A `: ping` comment every 25 s.
+  `edition_removed`, `derived_changed`, `cards_changed`). A `: ping` comment every 25 s.
 - **Covers**: `coverUrl` includes `?v=<updatedAt>` for cache busting; `?size=sm` is ~320 px wide, default ~1200 px.
   Ebook covers replace audiobook art when both exist.
 - **Trash** (data safety): `DELETE /books/:id` moves the book to the trash instead of deleting it at once (same
@@ -122,41 +139,21 @@ All paths are under `/api/v1`.
 
 ## Narration and read-along
 
-The endpoints and fields in [Narration and read-along](Narration-and-read-along#server) are built as written. What differs or was added:
+**Carrel no longer makes audiobooks itself** ([#73](https://github.com/oddrationale/carrel/issues/73)). Narrated editions, their read-along and the record of
+what they cost stay. The endpoints of the narration job stay too, marked deprecated, so older Android apps get a clear answer:
 
-- **`Settings`**: `aiEnabled` (true only while a key is set; `PATCH` with `aiEnabled: true` and no key → 400 `no_key`),
-  `monthlyLimitUsd` (default 10, `PATCH` accepts 0–100000), `openrouterKeySet`. Additions: `openrouterKeyHint?`
-  (masked, `sk-or-…` + last 4) and `openrouterKeyFromEnv?` (the key comes from `OPENROUTER_API_KEY`, which wins
-  over a saved key; `DELETE /ai/key` then only removes the saved one).
-- **`PUT /ai/key`** → `{ ok }`; **`DELETE /ai/key`** → `{ ok }` (also turns AI off if no key is left);
-  **`POST /ai/key/test`** → `{ ok, label?, message? }` (a bad key is `ok: false` with a message, not an HTTP error).
-- **`GET /ai/voices`**: each group also has `models: [{ model, name, pricePer1kUsd, default }]` (Eleven v4 Turbo
-  default + v4; MAI-Voice-2.1-Flash default + 2.1) and `priceIsEstimate?` (live prices unavailable). `voices` and
-  `pricePer1kUsd` are for the group's default model; a voice id is `model:voice` and the same voice works with the
-  other model of the group. English voices only. Prices come from OpenRouter's public models API.
-- **`POST /ai/voices/preview`** → `audio/mpeg`. 400 `ai_disabled` / `unknown_model` / `unknown_voice`, 402
-  `monthly_limit`. Repeats of the same model + voice + text come from a cache and cost nothing.
-- **`POST /books/:id/narration/estimate`**: body also takes `chapterRange?: { from, to }` (0-based chapter indexes
-  of the narration script, inclusive; for tests and trial runs — the app doesn't need it). Response adds
-  `audioMinutes?` (about how long the audiobook will be). `characters` are the billed characters (request texts,
-  paragraphs joined by blank lines), so `costUsd = characters × price`. `ceilingUsd = ceil(cost × 1.1)`, at least $1.
-  `overLimit` = the ceiling is more than what's left this month.
-- **`POST /jobs/narration`** → `Job`. 409 `narration_running` (two at a time, paused ones count), 409
-  `estimate_used`, 400 `estimate_expired` (older than 7 days), 404 for an unknown estimate.
-- **`POST /jobs/:id/cancel`** → the `Job`. A queued or paused job is `cancelled` at once; a running one stays
-  `running` until the current request finishes (then `cancelled`, partial audio deleted, money spent stays counted).
-  Only narration jobs can be stopped (400 `not_cancellable`).
-- **`POST /jobs/:id/approve-ceiling { ceilingUsd }`** → the `Job` (status `queued` again). 400 `ceiling_too_low`
-  if not more than `spentUsd`; 409 `not_paused` if the job isn’t paused.
-- **`Job`**: as planned, plus `suggestedCeilingUsd?` when paused at the ceiling (whole dollars, enough to finish
-  with the usual 10% headroom). `GET /jobs` lists paused jobs among the active ones.
-- **Fish Audio** (`fish-audio/s3-pro`, provider `fish`) is a third voice group: word timings like ElevenLabs
-  (`sync: phrase`), $0.015 per 1K characters. OpenRouter publishes no voice list for Fish, so the server offers
-  Fish's official English voices by reference id (Adrian, Ethan, Jordan, Laura, Sarah, Selene, Hannah).
-- The worker runs **two narrations at once**; a per-job advisory lock keeps one job from running twice.
-- **`Job.pauseReason`** is `ceiling`, `credits` (OpenRouter answered 402: out of credit) or `error` (the provider
-  failed after some audio was paid for; `error` says why). Credit and error pauses keep the audio made so far
-  instead of failing the job; `approve-ceiling` with the same `ceilingUsd` resumes it without paying twice.
+| Endpoint | Now |
+|---|---|
+| `PUT /ai/key`, `POST /ai/voices/preview`, `POST /books/:id/narration/estimate`, `POST /jobs/narration`, `POST /jobs/:id/approve-ceiling` | 410 `narration_removed`, "Carrel no longer makes audiobooks itself. The ones you have keep working." |
+| `PATCH /settings` with `aiEnabled: true` | 410 `narration_removed`. `Settings.aiEnabled` is always false, so older apps hide their narration screens. |
+| `POST /ai/key/test` | `{ ok: false, message }` |
+| `GET /ai/voices` | `{ groups: [] }` |
+| `GET /ai/spending` | Past narration costs this month; nothing new is added. |
+| `DELETE /ai/key` | Removes an OpenRouter key saved by an earlier version. Nothing uses it. |
+| `POST /jobs/:id/cancel` | Cancels a queued import job; other jobs answer 400 `not_cancellable`. |
+
+What applies to read-along and to narrated editions:
+
 - **`BookDetail.readAlong`**: the pair of the editions that open by default (the owner's choice, else the one
   with the latest place, else for audiobooks a recorded one or the newest AI narration); else a pair with the
   ebook or audiobook that opens; else the newest. `readAlongs` lists every pair. Alignments are stored as derived
@@ -177,6 +174,3 @@ The endpoints and fields in [Narration and read-along](Narration-and-read-along#
   (Android's player keeps a table entry for every AAC frame in memory, so one very long file runs out of memory;
   see [#80](https://github.com/oddrationale/carrel/issues/80).) Older single-file narrations over 8 hours are split
   once when the worker starts.
-- **Errors**: 402 `monthly_limit`; 400 `ai_disabled`, `no_key`, `invalid_key`, `not_epub`, `no_text`.
-- Chunking: ElevenLabs requests are at most 4,000 characters (not 10,000): OpenRouter caps buffered responses with
-  word timestamps at 10 MiB of audio. Microsoft: one paragraph per request (long paragraphs split at sentences).

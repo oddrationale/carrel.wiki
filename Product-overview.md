@@ -8,7 +8,7 @@ Carrel is a self-hosted home for every book you own, in text or audio. It works 
 
 It treats a book as one thing, whatever form it comes in. When you own the ebook and the audiobook of the same title, Carrel knows they belong together. You can switch between reading and listening without losing your place, or follow the text while the narration plays.
 
-> **Planned change:** AI is moving out of the app into agents that use the library as a tool through Carrel's MCP server: first outside agents such as Claude Code and Codex, then a built-in librarian with its own memory and sandbox. The built-in narration job is being removed in the meantime. See [AI agent](AI-agent).
+> **Planned change:** AI is moving out of the app into agents that use the library as a tool through Carrel's MCP server: first outside agents such as Claude Code and Codex, then a built-in librarian with its own memory and sandbox. The built-in narration job was removed in the meantime, so Carrel itself makes no AI calls today. See [AI agent](AI-agent).
 
 AI is built in, in three ways:
 
@@ -28,7 +28,11 @@ The first build (December 2026) covers:
 - The library: Continue, Recently added, all books, authors, basic shelves, and search over titles, authors and the full text of ebooks.
 - An EPUB reader and an audiobook player on the web and Android, with separate reading and listening places and the "jump" prompt.
 - Study: hand-made flashcards reviewed with FSRS.
-- AI narration (ElevenLabs, Fish Audio and Microsoft voices through OpenRouter) with cost approval, Stop and one spending total, and read-along on the web and Android.
+- Read-along on the web and Android, for audiobooks that have sync data.
+- Several ebooks and audiobooks per book, chapter audio, summaries and notes with versions, a trash and scheduled backups.
+- An MCP server for outside agents such as Claude Code and Codex, with access tokens, a list of what agents changed, and skills for flashcards and chapter notes.
+
+An earlier build could also narrate audiobooks itself; that was removed and comes back as a skill for agents.
 
 The rest of this page is the full design. Features not built yet are tracked as [GitHub issues](https://github.com/oddrationale/carrel/issues). See the [First build plan](First-build-plan) and [Narration and read-along](Narration-and-read-along) for exactly what was built.
 
@@ -58,10 +62,10 @@ The rest of this page is the full design. Features not built yet are tracked as 
 
 - **Your files stay yours.** Books stay in open formats on disk. Carrel's data can always be exported, and the library is still usable if Carrel goes away.
 - **Never touch originals.** Conversions, fixes and AI output are new files or new versions. The source file is kept.
-- **AI is optional and visible.** AI features are off until you turn them on. Quick requests, such as a chat or a set of AI-made cards, run right away and use the monthly budget without asking. Heavy jobs that process a whole book (transcription, read-along sync, narration, conversions) start only after you approve a cost ceiling based on their estimate, and stop to ask again if they would cost more. Anything the AI made, except flashcards, is labeled as such, and its sources are shown.
+- **AI is optional and visible.** AI work is done by agents you connect, with their own models and accounts; later also by a built-in librarian that is off until you turn it on. An agent asks before paid work and says what it will cost, and what it spent is recorded on what it made. Anything the AI made, except flashcards, is labeled as such, and its sources are shown.
 - **Offline is normal, not an error.** On mobile, a downloaded book works fully without a connection, and changes sync when it returns.
 - **One place per thing.** Progress, highlights and notes for a book live with the book, not with a file or a device.
-- **The AI can do anything you can.** Every action in the app (import, metadata edits, shelves, annotations, flashcards, conversions) is also available to the librarian, the MCP endpoint and the API. This needs a complete API.
+- **Agents can add, not take away.** Through the MCP endpoint an agent can do most of what you can: look things up, and add cards, notes, shelves, editions and audio. It can't delete books, change settings or make access tokens.
 - **The library is the archive.** Every imported file is kept, including formats Carrel can't open, such as KFX. The server is the long-term home and backup of everything you own.
 
 ## Open source and self-hosting
@@ -376,6 +380,8 @@ Scheduling uses FSRS, aiming for 90% recall by default and tuning itself to your
 
 ## AI librarian
 
+> **Before the MCP-first plan.** This section describes the original design, where Carrel did the AI work itself behind cost ceilings and a monthly limit. Those rules no longer apply, and none of it is in the apps today; the current design is on [AI agent](AI-agent).
+
 The librarian is an assistant inside the app that knows your library and where you are in it. It answers from the books themselves and cites the passages it used, each a link back to the text or audio.
 
 The librarian is off until you enable it in settings, because every question costs money. Once on, it opens from a sparkle button at the end of the Library and Study top bars, and from an "Ask Carrel" button on each book's page, which picks up that book's latest chat. It is not a tab, and Settings has no button for it. The web app works the same way; on wide screens the chat opens as a panel on the right, and in narrow windows as a full page. It is called Carrel by default, and you can rename it.
@@ -412,6 +418,8 @@ The librarian is off until you enable it in settings, because every question cos
 There is one personal librarian for all your reading and the whole library; there are no per-book librarians. In version 1 it is called Carrel and speaks in a plain, neutral voice. You can rename it in Settings (Librarian's name, with "Use "Carrel"" to put the default back), and the name shows in chats and on the Ask button. Personalities, including named literary librarians, are planned for a later version.
 
 ## AI conversion tools
+
+> **Before the MCP-first plan.** This section describes the original design, where Carrel did the AI work itself behind cost ceilings and a monthly limit. Those rules no longer apply, and none of it is in the apps today; the current design is on [AI agent](AI-agent).
 
 Conversion tools make the editions and files you're missing. Each runs as a background job on the server, shows progress, and adds a new version or edition linked to its source; the original is never changed. You start one from the book's actions menu or by asking the librarian, and it runs only after you approve a cost ceiling (see Jobs).
 
@@ -466,6 +474,8 @@ The library is used from a web app and phones, with web and Android first. All o
 | Ereaders (Kobo, Kindle, Boox) | Low | Reading on e-ink, through the OPDS feed or sending files | Device's own |
 
 ### Android app
+
+> The parts about the librarian, making an audiobook, cost approval and running jobs aren't in the app today; Settings has Agents → Connections in their place (see [Design decisions](Design-decisions)).
 
 The Android screens follow the clickable prototype that went through seven rounds of UI review in December 2026; the details are on [Design decisions](Design-decisions) and the screenshots on [Design assets](Design-assets). The app uses Material 3, follows the system light or dark theme, and keeps the reader and player free of clutter.
 
@@ -532,7 +542,7 @@ Requirements:
 - **Read-only by default.** Write access (flashcards, shelves, summaries and notes, new files) is a separate permission: a read-and-write access token, or later an OAuth grant per connection.
 - **Citations.** Every passage returned carries the book, position and a link that opens the app at that spot.
 - **Sensible limits.** Claude gets passages and chapters, not whole books in one call.
-- **Per-connection control.** The owner can see each connected client, what it accessed recently, and revoke it.
+- **Per-connection control.** The owner sees each access token, which client last used it and when, and what agents changed in the last 90 days, and can revoke it.
 - **Works away from home**, under the same access rules as the apps.
 
 ### Other integrations
@@ -560,6 +570,8 @@ Carrel is single-owner first, with optional family accounts later. Everything pe
 - Sign-in that is easy on mobile and stays signed in; device list with remote sign-out.
 
 ### AI and privacy
+
+> **Before the MCP-first plan.** This section describes the original design, where Carrel did the AI work itself behind cost ceilings and a monthly limit. Those rules no longer apply, and none of it is in the apps today; the current design is on [AI agent](AI-agent).
 
 - A settings page lists every AI feature, which AI service it uses, and whether it is on.
 - Text sent to an AI service is the minimum needed: the relevant passages, not whole libraries.

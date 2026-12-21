@@ -18,7 +18,7 @@ Throughout this page, `carrel.example.com` stands for your domain and `your-serv
 |---|---|
 | `postgres` | Postgres 17 with pgvector (`pgvector/pgvector:pg17`). Holds the catalog, progress, cards, search index and job queue. |
 | `server` | The API, the web app and the reader bundle on port 3000. Runs database migrations on start. Health check: `GET /healthz`. |
-| `worker` | Imports, scans and narration jobs. Same image as the server, started with the `worker` role. |
+| `worker` | Imports, scans and backups. Same image as the server, started with the `worker` role. |
 
 The image is built from the repository's `Dockerfile` (Node 24 with ffmpeg, and the Postgres 17 client tools for backups). There is no published image yet, so the first deploy builds it on the server.
 
@@ -39,7 +39,7 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | Variable | Required | What it does |
 |---|---|---|
 | `PUBLIC_URL` | Yes | The address people use, e.g. `https://carrel.example.com`. An `https://` URL turns on Secure cookies and HSTS. |
-| `SESSION_SECRET` | Yes | A long random string, e.g. from `openssl rand -hex 32`. Keep it stable: the OpenRouter key you save in Settings is encrypted with a key derived from it. |
+| `SESSION_SECRET` | Yes | A long random string, e.g. from `openssl rand -hex 32`. Keep it stable: it signs the file links agents use, which stop working when it changes. |
 | `POSTGRES_PASSWORD` | Yes | Database password. `POSTGRES_USER` and `POSTGRES_DB` default to `carrel`. |
 | `SOURCES_PATH` | No | A host folder to watch for books, e.g. `/srv/carrel/sources`. A host path makes it a bind mount; without it, a named volume is used. |
 | `TZ` | No | Time zone for "today" in study stats and the new-cards-a-day limit. Default `UTC`. |
@@ -49,9 +49,9 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` | No | How many daily and weekly backups to keep. Default 7 and 4. |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | No | An S3-compatible bucket for off-server copies of each backup. Also `BACKUP_S3_REGION` (default `auto`), `BACKUP_S3_PREFIX` (default `carrel/`) and `BACKUP_S3_PATH_STYLE` (default `true`). |
 | `TRASH_DAYS` | No | Days a deleted book stays in the trash before it's deleted for good. Default 30; `0` keeps it until you empty the trash. |
-| `UPLOAD_MAX_MB` | No | Largest file the apps and the AI librarian can upload (an edition, chapter audio, a summary file), in MB. Default 4096. Unfinished uploads wait in the library volume (`.carrel-uploads`, or `UPLOAD_DIR`) and are deleted after a day. A reverse proxy in front of Carrel needs a body limit at least this large. |
+| `UPLOAD_MAX_MB` | No | Largest file the apps and AI agents can upload (an edition, chapter audio, a summary file), in MB. Default 4096. Unfinished uploads wait in the library volume (`.carrel-uploads`, or `UPLOAD_DIR`) and are deleted after a day. A reverse proxy in front of Carrel needs a body limit at least this large. |
 
-Other settings the server reads (`SCAN_CRON`, default every 30 minutes; `AUTO_SOURCE`; `CORS_ORIGINS`; and more) are listed at the bottom of `.env.example`. To pass one that the compose file doesn't list, add it to the `environment` of both `server` and `worker` in a `docker-compose.override.yml`.
+Other settings the server reads (`SCAN_CRON`, default every 30 minutes; `AUTO_SOURCE`; `CORS_ORIGINS`; `SKILLS_DIR`, a folder of skills to offer agents instead of the ones in the image; and more) are listed at the bottom of `.env.example`. To pass one that the compose file doesn't list, add it to the `environment` of both `server` and `worker` in a `docker-compose.override.yml`.
 
 ## Option 1: Docker Compose
 
@@ -105,11 +105,11 @@ To try Carrel with a small public-domain library (Standard Ebooks EPUBs and AI-n
 docker compose exec server sh scripts/fetch-samples.sh /data/sources
 ```
 
-## AI narration (optional)
+## Connecting an AI agent (optional)
 
-Every AI feature is off until you add a key. In Settings → Librarian → Providers and spending, paste an [OpenRouter](https://openrouter.ai) API key and set a monthly limit; then turn on AI features. The key is stored encrypted and never shown again in full. Alternatively, set `OPENROUTER_API_KEY` for both `server` and `worker` in a compose override; it wins over a saved key.
+Carrel calls no AI provider and needs no AI key. To use your library from an agent such as Claude Code or Codex, open **Settings → Connections**, make an access token and run the command it shows. The agent reaches Carrel at `<PUBLIC_URL>/mcp`, so the reverse proxy must pass that path on like any other, including the `Authorization` header. See [AI agent → MCP server](AI-agent#mcp-server).
 
-Narration uses ElevenLabs, Fish Audio or Microsoft MAI-Voice voices through OpenRouter, and every audiobook needs your approval of a cost ceiling first. See [Narration and read-along](Narration-and-read-along).
+`OPENROUTER_API_KEY` and the other `OPENROUTER_*` variables from earlier versions do nothing now; remove them. A key saved in Settings by an earlier version is unused too, and Settings → Connections offers to remove it. Upgrading cancels a narration that is still running.
 
 ## Moving to a new domain
 

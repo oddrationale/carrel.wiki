@@ -8,7 +8,7 @@ This page covers how Carrel is built. What it does is in the [Product overview](
 
 Carrel is a TypeScript monorepo: a Node server and background worker on Postgres, a React web app, and an Expo Android app that share an API client, a sync engine and an ebook reader. It ships as one container image plus Postgres, deployed first-class on Dokploy and reachable at a public domain behind sign-in.
 
-The AI layer is built on LangChain's open source stack: a Deep Agents librarian, LangGraph workflows for long-running jobs, and optional LangSmith tracing. Models are reached through OpenRouter by default, which covers chat, embeddings, speech-to-text and text-to-speech (including ElevenLabs) behind one key, with direct provider keys as an alternative.
+Outside agents use Carrel through its MCP server; Carrel itself calls no AI provider today. The planned built-in AI layer uses LangChain's open source stack: a Deep Agents librarian, LangGraph workflows for long-running jobs, and optional LangSmith tracing. Models are reached through OpenRouter by default, which covers chat, embeddings, speech-to-text and text-to-speech (including ElevenLabs) behind one key, with direct provider keys as an alternative.
 
 ## Architecture
 
@@ -73,7 +73,7 @@ Everything is TypeScript except the native audio layer and the command-line medi
 **In the first build:**
 
 - Hono with `@hono/zod-openapi`, Drizzle and pg-boss are in use as planned.
-- LangGraph.js (with its Postgres checkpointer) runs the narration job. The Deep Agents librarian, MCP and LangSmith are not built yet.
+- The MCP server is built (`apps/server/src/mcp`), on the official TypeScript SDK v2. LangGraph.js ran the narration job until it was removed ([#73](https://github.com/oddrationale/carrel/issues/73)); the Deep Agents librarian and LangSmith are not built yet.
 - Sign-in is a small built-in scheme (scrypt-hashed password, random bearer tokens, a session cookie for the web app) instead of Better Auth. See [First build plan](First-build-plan#auth-simplified-for-the-first-build).
 - The reader is foliate-js (vendored in `packages/reader/vendor`).
 - The Android app plays audio with `expo-audio` (background playback and lock-screen controls). Android Auto and `react-native-audio-browser` are not in yet.
@@ -90,7 +90,7 @@ All behavior lives in one service layer: plain TypeScript functions such as `boo
 
 The REST API, the MCP server and the librarian's tools are all generated from this one list. This is how "the AI can do anything the UI can" stays true: a feature that exists in the service layer is automatically an API route, an MCP tool and a librarian tool. A test fails the build if any service function is missing from any of the three.
 
-**In the first build:** the service functions live in `apps/server/src/services` (the design's separate `packages/core` doesn't exist yet), and only the REST API is built on them.
+**In the first build:** the service functions live in `apps/server/src/services` (the design's separate `packages/core` doesn't exist yet), and both the REST API and the MCP tools are built on them. The tools are written by hand, sized for a model, and leave out settings, sign-in and removals on purpose, so there is no one-to-one parity test.
 
 ### Server process
 
@@ -106,6 +106,8 @@ The REST API, the MCP server and the librarian's tools are all generated from th
 - Reports progress, cost so far and logs to the jobs table, which the apps show live.
 
 ### Heavy jobs require approval
+
+> Built for the narration job and removed with it. Agents now ask before paid work (see [AI agent](AI-agent#decisions)). This and the next two sections are the original design.
 
 Every heavy job (transcription, narration, PDF to EPUB, embedding a book) has two steps:
 
@@ -154,7 +156,7 @@ Postgres is the only stateful service. It holds the catalog, user data, search i
 
 Built in the library-model stage ([#56](https://github.com/oddrationale/carrel/issues/56)); the endpoints are on [API changes](API-changes).
 
-- **Provenance.** Editions, files (chapter audio) and derived versions carry one JSON structure: `madeBy` (`import`, `owner` or `librarian`), and optionally `service`, `provider`, `model`, `voice`, `voiceName`, `costUsd` and `note`. Something is AI-made when `model` is set. Editions also record `source_edition_id` (the ebook a narration was read from).
+- **Provenance.** Editions, files (chapter audio) and derived versions carry one JSON structure: `madeBy` (`import`, `owner` or `librarian`), and optionally `agent` (such as "Claude Code"), `service`, `provider`, `model`, `voice`, `voiceName`, `costUsd` and `note`. Something is AI-made when `model` or `agent` is set. Editions also record `source_edition_id` (the ebook a narration was read from).
 - **Several editions of a kind.** A book can hold several EPUBs and several audiobooks (a bought recording and AI narrations). `books.preferred_ebook_id` / `preferred_audiobook_id` hold the owner's pick; without one, Read and Listen open the edition with the most recent place, else the first EPUB, else a recorded audiobook, else the newest AI narration. Only openable editions count. Removing an edition deletes its library files, places and derived content, marks its source file `removed` so a scan doesn't import it again, and is refused for a book's last edition or while a job runs.
 - **Chapter audio.** An audiobook added with `chapterAudio` keeps one file per chapter, so the librarian (or the owner) can redo a single chapter. Replaced files get `replaced_at` and stay on disk until removed; the edition's `version` goes up. Read-along spans, transcript lines and listening places are moved to the new timeline as new versions; those inside replaced chapters are dropped.
 - **Derived content.** `derived_items` (book, kind, title, scope, source editions, `reaches`) and `derived_versions` (version number, provenance, format, inline body or a file under `<book>/derived/<item>-v<n>.<ext>`). Every regeneration is a new version; old ones are kept until removed. Kinds are open-ended (`summary`, `chapter_notes`, `study_guide`, …); two have fixed shapes: `read_along` (sources: the audiobook and the ebook; body `{ granularity, coverage, spans }`; this replaced the `alignments` tables) and `transcript` (scope: the audiobook; body `{ language?, segments }`). The newest transcript is indexed into `text_segments` with `start_ms`, so search can return audio hits (`?transcripts=true`). `reaches` (0–1) lets clients hide an item past the reader's furthest place.
@@ -245,11 +247,9 @@ Sources are watched for file changes, rescanned on a schedule as a fallback, and
 
 ## AI layer
 
-> **Being replaced.** The AI design is moving to a separate agent that uses the library app as a tool; see [AI agent](AI-agent). This section describes the original plan and what the first build ships.
+> **Replaced.** AI work is done by agents that use Carrel as a tool; see [AI agent](AI-agent). This section is the original plan, kept for reference. None of it is in the code: the narration job, the only part that was built, was removed in December 2026.
 
 All AI goes through one internal package (`packages/ai`) built on LangChain.js. It owns model selection, cost estimates, usage tracking and tracing, so no other code calls a model provider directly.
-
-**In the first build:** the AI code is in `apps/server/src/services/ai` (OpenRouter client, key storage, voices, spending) and `apps/server/src/worker/narration.ts`. Only OpenRouter is supported.
 
 ### Model access
 
@@ -329,9 +329,10 @@ The full design is on [AI agent → MCP server](AI-agent#mcp-server): since Dece
 - Served at `/mcp` over Streamable HTTP with the official MCP TypeScript SDK v2, for clients on the 2025 protocol versions and on 2026-07-28.
 - Not behind the AI setting: it makes no AI calls itself. Agents pay for their own model and provider calls.
 - Tools call the same service layer as the REST routes. Read tools work with any access token; write tools need a read-and-write token (later, an OAuth grant).
-- Passage tools return text with a citation (book, chapter, locator) and a deep link (`https://<host>/open?...`) that opens the app at that spot. Passages and chapters, never a whole book in one call.
+- Passage tools return text with a citation (book and chapter) and a link that opens the app at that spot. Passages and chapters, never a whole book in one call.
 - Files move through short-lived download and upload links, not through tool calls.
 - Long server work runs as MCP tasks (the Tasks extension) backed by Carrel jobs; Carrel's skills are served with the Skills extension.
+- Access tokens are stored as SHA-256 hashes, limited to 600 calls a minute each, and every change made with one is logged for 90 days (`access_tokens`, `token_activity`).
 - Reachable from Claude Code, Codex and, with OAuth, claude.ai, because Carrel runs at a public domain (see Deployment).
 
 ### Sign-in
@@ -470,6 +471,8 @@ Spans can be finer than a sentence: a long sentence is split at the narrator's p
 Storyteller's published write-ups on forced alignment are prior art worth reading before implementation; its license must be checked before reusing any code.
 
 ### Narration (paid)
+
+> Removed from Carrel in December 2026 ([#73](https://github.com/oddrationale/carrel/issues/73)); it comes back as a skill ([#70](https://github.com/oddrationale/carrel/issues/70)). What follows is how it worked.
 
 1. Build the narration script from `text_segments`, applying the per-book pronunciation list and skip rules (front matter, footnotes).
 2. Send text in chapter-sized pieces to the chosen text-to-speech model, requesting word timestamps.

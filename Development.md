@@ -54,7 +54,7 @@ mise run dev:web             # optional: Vite dev server for the web app with ho
 - `PUBLIC_URL=http://localhost:3000` and a dev-only session secret;
 - the library in `data/library` and the watched sources in `data/sources`, inside the repository.
 
-Open http://localhost:3000 and create the owner account. Local overrides (for example `OPENROUTER_API_KEY`) can go in `apps/server/.env.local`, which the dev server reads if it exists.
+Open http://localhost:3000 and create the owner account. Local overrides (for example `LOG_LEVEL`) can go in `apps/server/.env.local`, which the dev server reads if it exists.
 
 `mise run dev:web` serves the web app at http://localhost:5173 with hot reload and proxies `/api`, `/reader` and `/healthz` to the server on port 3000 (set `CARREL_SERVER` to point it elsewhere). Run `mise run dev` alongside it.
 
@@ -92,7 +92,7 @@ The scripts use Docker when it works without sudo and Podman otherwise; set `CON
 | `image` | Build the server Docker image (tagged `carrel`) |
 | `emulator` | Start a headless Android test emulator (`carrel-test`); add `-- --window` for a window |
 | `emulator:ui` | Read or tap the app on the emulator over adb (see [Android emulator](#android-emulator)) |
-| `admin` | Check a running server's settings, AI spending and jobs (see [Checking a running server](#checking-a-running-server)) |
+| `admin` | Check a running server's settings, access tokens and jobs (see [Checking a running server](#checking-a-running-server)) |
 | `apk` | Build the release-signed APK locally into `dist-apk/` |
 | `apk:eas` | Build the release APK on Expo Build (EAS) and download it to `dist-apk/`; `-- preview` for the preview profile |
 | `update` | Publish an over-the-air update (EAS Update) to the production channel: `mise run update -- "message"` |
@@ -180,21 +180,21 @@ The mobile package also has Expo's own scripts: `pnpm --filter @carrel/mobile st
 `mise run admin` checks a Carrel server from the terminal: your own deployment or the local dev server. It signs in as the owner through the API.
 
 ```sh
-mise run admin -- check            # version, settings, voices, AI spending and active jobs
-mise run admin -- jobs             # active jobs: progress, spent against the ceiling, time left, why paused
+mise run admin -- check            # version, settings, access tokens and active jobs
+mise run admin -- jobs             # active jobs and their progress
 mise run admin -- jobs --all       # the 50 most recent jobs
 mise run admin -- job d827e7ea     # one job (an id prefix is enough)
 mise run admin -- books thousand   # books matching a search, with their ids
 mise run admin -- book 4a2f7c31    # a book's editions, read-along pairing and active jobs
-mise run admin -- spending         # this month's AI spending
-mise run admin -- save-key         # upload an OpenRouter key and test it
+mise run admin -- tokens           # access tokens for agents, and what they changed lately
+mise run admin -- spending         # what Carrel's own narration cost this month (history)
 mise run admin -- backups          # database backups, the schedule and off-server copies
 mise run admin -- backup           # make a backup now, wait and download it to <config dir>/backups (--latest, --out=<dir>)
 mise run admin -- trash            # books in the trash
 mise run admin -- logout           # end the CLI's session
 ```
 
-Add `--json` to any command for the raw API response. Every command only reads, except `save-key`, `backup` (it makes a backup), `deploy` and `logout`. Backups hold the whole database, so the downloaded files are saved private (chmod 600).
+Add `--json` to any command for the raw API response. Every command only reads, except `backup` (it makes a backup), `deploy` and `logout`. Backups hold the whole database, so the downloaded files are saved private (chmod 600).
 
 The CLI needs the server address and the owner's login. Set `CARREL_URL`, `CARREL_EMAIL` and `CARREL_PASSWORD` in the environment, or put them in `~/.config/carrel/admin.env` (or in `$CARREL_CONFIG_DIR/admin.env`) and keep the file private:
 
@@ -205,7 +205,7 @@ CARREL_EMAIL=you@example.com
 CARREL_PASSWORD='your password'
 ```
 
-The CLI signs in once and keeps that session's token in `admin-session.json` in the same folder, because the server allows only five sign-ins a minute. It shows up as "Carrel admin CLI" among your sessions. `save-key` reads `openrouter.key` from that folder by default; pass a path, or `-` for stdin.
+The CLI signs in once and keeps that session's token in `admin-session.json` in the same folder, because the server allows only five sign-ins a minute. It shows up as "Carrel admin CLI" among your sessions.
 
 ## Deploying from the terminal
 
@@ -217,7 +217,7 @@ mise run deploy -- --force     # deploy even while jobs are running
 mise run deploy -- --no-wait   # return once the deploy has started
 ```
 
-It shows the commit it will deploy (the tip of `origin/main`, with a note if you have local commits that aren't pushed), refuses while jobs are running, calls the webhook with a push event for the branch, and waits until `GET /status` reports a new `startedAt`. A running narration resumes from its last checkpoint after a restart; a scan starts again.
+It shows the commit it will deploy (the tip of `origin/main`, with a note if you have local commits that aren't pushed), refuses while jobs are running, calls the webhook with a push event for the branch, and waits until `GET /status` reports a new `startedAt`. A scan that was running starts again after the restart.
 
 The webhook URL is the only deploy credential it needs, and it can only start a deploy of that one app. Put it in `CARREL_DEPLOY_WEBHOOK`, in the environment or in `admin.env` or `dokploy.env` in the Carrel config folder, and keep the file private. Set `CARREL_DEPLOY_BRANCH` if the platform deploys a branch other than `main`.
 
