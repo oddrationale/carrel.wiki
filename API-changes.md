@@ -116,7 +116,12 @@ The endpoints and fields in [Narration and read-along](Narration-and-read-along#
   text characters / all text characters of the ebook.
 - **Narrated edition**: `kind: 'audiobook'`, `format: 'm4b'`, `title: 'AI narration · <Voice>'`,
   `narrators: ['<Voice>']`, `narration: { provider, model, voice, voiceName }`; file
-  `<Title> - AI narration (<Voice>).m4b` in the book's folder, with chapter markers and the cover.
+  `<Title> - AI narration (<Voice>).m4b` in the book's folder, with chapter markers and the cover. A narration longer
+  than 8 hours is stored as parts cut at chapter boundaries, `… (<Voice>) - Part 1 of N.m4b` and so on: one edition
+  whose files are tracks with `startMs` in whole-book time, each part with its own chapter markers, tags and cover.
+  (Android's player keeps a table entry for every AAC frame in memory, so one very long file runs out of memory;
+  see [#80](https://github.com/oddrationale/carrel/issues/80).) Older single-file narrations over 8 hours are split
+  once when the worker starts.
 - **Errors**: 402 `monthly_limit`; 400 `ai_disabled`, `no_key`, `invalid_key`, `not_epub`, `no_text`.
 - Chunking: ElevenLabs requests are at most 4,000 characters (not 10,000): OpenRouter caps buffered responses with
   word timestamps at 10 MiB of audio. Microsoft: one paragraph per request (long paragraphs split at sentences).

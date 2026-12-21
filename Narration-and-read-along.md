@@ -61,7 +61,7 @@ Code: `apps/server`, `packages/shared`, `packages/client`.
   - build the script from `text_segments` per chapter, skipping front and back matter (Standard Ebooks marks it with `epub:type`: titlepage, imprint, colophon, copyright-page, endnotes, loi) and footnote markers;
   - synthesize chunks, checking spent + next chunk ≤ ceiling before each request (else pause);
   - write each chapter's audio and **checkpoint after every chapter** (resume after restart);
-  - join with ffmpeg into one M4B with chapter markers and the book's cover, write the edition and files into the library layout, and save `alignment_spans`;
+  - join with ffmpeg into one M4B with chapter markers and the book's cover (or, past 8 hours, parts cut at chapter boundaries, so Android's player doesn't run out of memory: [#80](https://github.com/oddrationale/carrel/issues/80)), write the edition and files into the library layout, and save `alignment_spans`;
   - cancel: stop at the next chunk, delete partial audio, keep usage.
 - The workflow is a **LangGraph.js** graph with its Postgres checkpointer (schema `langgraph`), one chapter per step. The plan allowed a plain resumable state machine as a fallback; it wasn't needed.
 - Job progress is published over SSE (`job` events) at least every few seconds.
