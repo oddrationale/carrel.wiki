@@ -20,8 +20,8 @@ All paths are under `/api/v1`.
 | POST `/backups` | `Backup` | "Back up now". Queues a backup for the worker, or returns the one already waiting or running. |
 | GET `/backups/:id/download` | file | The backup (`pg_dump` custom format). Cookie or bearer auth only (no `?t=`). 404 once pruned. |
 | POST `/uploads?name=` | `Upload` `{ id, name, sizeBytes, sha256 }` (201) | Library model. The raw file is the request body (any content type). Use the id in the JSON calls below within a day; unused uploads are deleted. 413 `too_large` over `UPLOAD_MAX_MB`, 400 `upload_failed` for an empty or interrupted upload. |
-| POST `/books/:id/editions` | `Edition` (201) | Add an edition from uploads (`CreateEditionRequest`): one ebook file or an audiobook's tracks, with `title?`, `narrators?`, `provenance?` (default `{ madeBy: 'owner' }`), `sourceEditionId?`, `preferred?` and `chapterAudio?` (each file is one chapter's audio that can be replaced on its own). Kind and format come from the file name. 409 `duplicate` (same file already in the book), 400 `unsupported_format` / `unreadable`. |
-| PATCH `/editions/:id` | `Edition` | Rename (`title`, `narrators`) or choose it as the edition that opens for its kind (`preferred: true`; `false` lets Carrel choose again). |
+| POST `/books/:id/editions` | `Edition` (201) | Add an edition from uploads (`CreateEditionRequest`): one ebook file or an audiobook's tracks, with `title?`, `narrators?`, `provenance?` (default `{ madeBy: 'owner' }`), `sourceEditionId?`, `preferred?`, `extent?` (default: that of `sourceEditionId`, else `full`) and `chapterAudio?` (each file is one chapter's audio that can be replaced on its own). Kind and format come from the file name. 409 `duplicate` (same file already in the book), 400 `unsupported_format` / `unreadable`. |
+| PATCH `/editions/:id` | `Edition` | Rename (`title`, `narrators`), set its `extent`, or choose it as the edition that opens for its kind (`preferred: true`; `false` lets Carrel choose again). |
 | DELETE `/editions/:id` | `{ ok }` | Remove an edition for good: its library files, places, read-along and transcript. Source files stay and aren't imported again. 409 `last_edition` (the book's only edition), 409 `job_in_progress`. |
 | POST `/editions/:id/segments` | `Edition` | Chapter audio: add or replace chapters (`segments: [{ upload, title?, provenance?, replace?, at? }]`). Replaced audio is kept (as `replacedFiles`) until removed. The edition's `version` goes up; read-along, transcript and listening places are moved to the new timeline. 400 `bad_index`. |
 | DELETE `/editions/:id/replaced` | `Edition` | Delete the audio that newer chapter audio replaced. |
@@ -68,7 +68,11 @@ All paths are under `/api/v1`.
   - `BookDetail`: `preferred?` `{ ebook?, audiobook? }`: the edition of each kind that Read and Listen open (the
     owner's pick, else the one with the most recent place, else the first EPUB / a recorded audiobook / the newest
     AI narration; `Edition.preferred` marks only the owner's pick). `reading` and `listening` are the places in
-    those editions. `readAlongs?` (every synced pair), `derived?` (`DerivedItem[]`, without content) and `furthest?` (the furthest place in any edition, 0–1).
+    those editions. `readAlongs?` (every synced pair), `derived?` (`DerivedItem[]`, without content) and `furthest?` (the furthest place in the book, 0–1).
+  - `Edition.extent?`: `excerpt` (only part of the book, such as one chapter's audio) or `adaptation` (rewritten or
+    condensed); absent means the full book. Places in these editions don't count as places in the book: they are left out of
+    `furthest`, `BookSummary.progress`, `jump` and `LibraryHome.continue` (unless the book has no full edition), and
+    Read and Listen open one only when the owner picked it or there is nothing else of that kind.
     `ReadAlong.id?` is the derived item.
   - `DerivedItem`: `{ id, bookId, kind, title, scope { editionId?, chapter?, start?, end? }, sources, reaches?,
     version, versions, provenance, format, sizeBytes, contentUrl, createdAt, updatedAt }`. `reaches` is how far into

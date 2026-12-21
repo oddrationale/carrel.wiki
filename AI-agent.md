@@ -139,7 +139,7 @@ Client support in December 2026:
 | Token | Tools |
 |---|---|
 | Any | `library_overview`, `list_books`, `list_authors`, `get_book`, `get_contents`, `read_text`, `search_library`, `get_notes`, `list_shelves`, `list_decks`, `get_deck`, `get_download_links`, `job_status` |
-| Read and write | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `save_notes`, `update_notes`, `update_edition`, `create_upload_link`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript`, `scan_library`, `back_up` |
+| Read and write | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `save_notes`, `update_notes`, `update_edition`, `update_book`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript`, `scan_library`, `back_up` |
 
 A read-only token doesn't see the write tools. File links work for an hour and stop when their token is revoked. Code: `apps/server/src/mcp`.
 
