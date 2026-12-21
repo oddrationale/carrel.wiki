@@ -115,6 +115,17 @@ The agent design needs a richer library model, which is worth doing on its own. 
 
 Each audiobook keeps where its audio came from (voice, model, service), and read-along keeps which audiobook and ebook it pairs. The agent adds new versions through the API, so the app stays the one place that decides how files are stored.
 
+**Derived content.** Things made from a book are stored the same general way, so new kinds don't need new tables ([#77](https://github.com/oddrationale/carrel/issues/77)). Each item has:
+
+- a **kind**: summary, chapter notes, study guide, transcript, read-along data, and later others;
+- a **scope**: the whole book, one edition, or a chapter or range of the text;
+- its **sources** and **provenance**: which editions it was made from, and who or what made it (import, owner or librarian; model, voice, service, cost), using the same structure as editions and chapter audio;
+- its **content**: Markdown stored inline, or a file with its format;
+- **versions**, so remaking a summary keeps the old one;
+- a **spoiler position**: how far into the book it reaches, so it can stay hidden past where you are.
+
+Derived content shows on the book page and is included in the library export.
+
 **Embeddings are library data.** Chunks and vectors are another representation of a book, like its full-text index, so the app makes and stores them and offers vector and hybrid search. The agent uses that search as a tool. Whether the embedding model runs locally on the server or through a provider API is still open (see [Open questions](#open-questions)).
 
 ## Skills
@@ -123,6 +134,7 @@ Skills hold the workflows and their rules, and can bundle scripts that run in th
 
 - **Narration:** pick voices, estimate, ask, then run the skill's scripts: split the text, call text to speech chapter by chapter with word timings, assemble the audiobook with ffmpeg, and add it as a new audiobook version with read-along data. This replaces today's narration job.
 - **Read-along sync:** align an existing audiobook with its ebook (transcribe if needed, then align).
+- **Summaries and chapter notes:** summarise the whole book, a chapter, a range or "everything up to where I am", in a chosen style (short summary, chapter-by-chapter notes, study guide). It avoids spoilers past your position unless you ask, estimates and asks first for long books, and saves the result as derived content ([#78](https://github.com/oddrationale/carrel/issues/78)).
 - **Flashcards:** draft cards following the twenty rules of formulating knowledge and save them to the book's deck as ordinary cards, with no AI label and no accept step.
 - **Conversions:** PDF to EPUB, format changes, splitting or joining audio.
 
