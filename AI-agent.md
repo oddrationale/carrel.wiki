@@ -6,7 +6,7 @@ The design for Carrel's AI: a separate agent that uses the library app as a tool
 
 Carrel splits into two layers.
 
-**The library app manages your library and nothing else.** It imports, stores and organizes books and every file that belongs to them; it reads, plays and keeps your places; it makes, reviews and manages flashcards. It has no AI features of its own.
+**The library app manages your library and nothing else.** It imports, stores and organizes books and every file that belongs to them; it reads, plays and keeps your places; it makes, reviews and manages flashcards; it searches. It has no AI features of its own, with one kind of exception: representations of a book that the library itself keeps, such as embeddings for meaning search (see [Library model](#library-model)).
 
 **The agent is a layer on top.** It's a LangChain deep agent that acts on your behalf through the app's API, with:
 
@@ -26,6 +26,9 @@ Because it combines tools rather than running fixed features, it can take on ope
 | Language and framework | TypeScript, on Deep Agents (JS), in this monorepo. |
 | Where it runs | Self-hosted first, next to Carrel. LangSmith Managed Agents comes later as an optional backend. |
 | Cost approval | Lives in the agent's skills and instructions: make an estimate, show it, ask, and only then start. Not enforced in code for now; the provider key's own spending cap is the backstop. |
+| Spending | Still recorded and shown in the app, as an information-only dashboard. No monthly limit or job ceiling stops anything, for now. |
+| Built-in pipelines | Removed. Narration, read-along sync and conversions become skills, and a skill can bundle scripts that run in the sandbox. |
+| Chat entry points | As in the reviewed design: the sparkle in the top bar on Library and Study, and **Ask Carrel** on the book page. The agent's default name is Carrel. |
 | Sandbox | One locked-down Docker container per user. MicroVM sandboxes (Firecracker, libkrun) need `/dev/kvm`, which typical VPSes, including the reference server, don't have. gVisor (`runsc`) can add isolation without KVM. |
 
 ## Architecture
@@ -40,7 +43,7 @@ flowchart TB
   end
   subgraph agent["Agent service (self-hosted profile)"]
     da["Deep agent (TypeScript)<br/>skills · memory · tools"]
-    paid["Provider tools<br/>TTS, transcription (hold the key)"]
+    proxy["Egress proxy<br/>adds provider keys, allowlist"]
   end
   sandbox["Per-user sandbox<br/>Docker container, no keys<br/>ffmpeg, ebook tools<br/>library mounted read-only + scratch"]
   pg[("Postgres<br/>library data · agent threads and memory")]
@@ -52,7 +55,7 @@ flowchart TB
   da -->|"REST as the user"| api
   da --> sandbox
   sandbox -.-> files
-  da --> paid --> ai
+  sandbox --> proxy --> ai
   api --> pg
   da --> pg
   api --> files
@@ -62,7 +65,7 @@ flowchart TB
 - **The apps talk only to Carrel.** Chat goes to Carrel's API, which forwards it to the configured agent backend. The apps never hold an agent credential, and switching backends is a server setting.
 - **The chat UI uses `useStream`** from `@langchain/react` with a small adapter pointed at Carrel, in the web app and in the Android app (with Expo's streaming `fetch`).
 - **The agent calls Carrel as the user.** Each run gets a short-lived token scoped to that user, so the agent can do exactly what the user can do in the app, no more.
-- **The sandbox has no secrets and no network by default.** Tools that need a provider key (narration, transcription) run in the agent service and drop their results into the sandbox as files, as LangChain's open-source design agent does.
+- **The sandbox never holds secrets.** Skill scripts that call a provider (text to speech, transcription) reach it through an egress proxy in the agent service that adds the key on the way out and allows only known hosts, the same approach as LangSmith's managed sandboxes. Everything else has no network.
 
 ### Runtime profiles
 
@@ -89,11 +92,13 @@ The agent design needs a richer library model, which is worth doing on its own. 
 
 Each audiobook keeps where its audio came from (voice, model, service), and read-along keeps which audiobook and ebook it pairs. The agent adds new versions through the API, so the app stays the one place that decides how files are stored.
 
+**Embeddings are library data.** Chunks and vectors are another representation of a book, like its full-text index, so the app makes and stores them and offers vector and hybrid search. The agent uses that search as a tool. Whether the embedding model runs locally on the server or through a provider API is still open (see [Open questions](#open-questions)).
+
 ## Skills
 
-Skills hold the workflows and their rules. Each one that spends money starts with an estimate and asks before doing paid work.
+Skills hold the workflows and their rules, and can bundle scripts that run in the sandbox. Each one that spends money starts with an estimate and asks before doing paid work.
 
-- **Narration:** pick voices, estimate, ask, narrate chapter by chapter with word timings, assemble the audiobook, and add it as a new audiobook version with read-along data.
+- **Narration:** pick voices, estimate, ask, then run the skill's scripts: split the text, call text to speech chapter by chapter with word timings, assemble the audiobook with ffmpeg, and add it as a new audiobook version with read-along data. This replaces today's narration job.
 - **Read-along sync:** align an existing audiobook with its ebook (transcribe if needed, then align).
 - **Flashcards:** draft cards following the twenty rules of formulating knowledge and save them to the book's deck as ordinary cards, with no AI label and no accept step.
 - **Conversions:** PDF to EPUB, format changes, splitting or joining audio.
@@ -101,7 +106,7 @@ Skills hold the workflows and their rules. Each one that spends money starts wit
 ## What changes
 
 - The built-in librarian (top-bar sparkle and **Ask Carrel** button), the narration job and the read-along job are replaced by the agent and its skills. The voice, estimate and spending APIs stay for older Android apps (API changes are additive) but stop being how AI work starts.
-- Two rules change once this is built: "heavy jobs start only after you approve a cost ceiling" becomes "the agent asks before paid work", and the monthly limit becomes a figure shown in the app rather than a hard stop. [Product overview](Product-overview#principles) and the repo's `AGENTS.md` get updated then.
+- Two rules change once this is built: "heavy jobs start only after you approve a cost ceiling" becomes "the agent asks before paid work", and spending becomes an information-only dashboard with no monthly limit or ceiling enforced. [Product overview](Product-overview#principles) and the repo's `AGENTS.md` get updated then.
 - The MCP endpoint stays a separate surface for outside AI tools.
 
 ## Open questions
@@ -110,6 +115,7 @@ Skills hold the workflows and their rules. Each one that spends money starts wit
 - **Sandbox lifetime:** how long a user's container and scratch files live, and how big scratch may grow.
 - **`useStream` on Android:** it should work with Expo's streaming `fetch`, but nobody has confirmed it yet.
 - **More than one user:** the design is per user from the start, but Carrel is single-user today.
+- **Embedding model:** a small local model on the server's CPU (free, private, no AI switch needed, but uses CPU and RAM and is less accurate) or a provider API (better results, costs a little, sends book text out). To be settled by a spike on the reference server.
 
 ## Sources
 
