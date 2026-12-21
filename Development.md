@@ -21,6 +21,7 @@ mise installs the rest:
 | Android SDK | command-line tools 24.0 | Sets `ANDROID_HOME`; SDK packages come from `mise run setup:android` |
 | ffmpeg | 9.1.0 | ffprobe/ffmpeg for importing audiobooks |
 | Python | 3.13 | Used by `scripts/fetch-samples.sh` |
+| Postgres client tools | 17.12 | `pg_dump`, `pg_restore` and `psql` for database backups and their test (no Postgres server runs from mise) |
 
 ## First-time setup
 
@@ -187,10 +188,13 @@ mise run admin -- books thousand   # books matching a search, with their ids
 mise run admin -- book 4a2f7c31    # a book's editions, read-along pairing and active jobs
 mise run admin -- spending         # this month's AI spending
 mise run admin -- save-key         # upload an OpenRouter key and test it
+mise run admin -- backups          # database backups, the schedule and off-server copies
+mise run admin -- backup           # make a backup now, wait and download it to <config dir>/backups (--latest, --out=<dir>)
+mise run admin -- trash            # books in the trash
 mise run admin -- logout           # end the CLI's session
 ```
 
-Add `--json` to any command for the raw API response. Every command only reads, except `save-key` and `logout`.
+Add `--json` to any command for the raw API response. Every command only reads, except `save-key`, `backup` (it makes a backup), `deploy` and `logout`. Backups hold the whole database, so the downloaded files are saved private (chmod 600).
 
 The CLI needs the server address and the owner's login. Set `CARREL_URL`, `CARREL_EMAIL` and `CARREL_PASSWORD` in the environment, or put them in `~/.config/carrel/admin.env` (or in `$CARREL_CONFIG_DIR/admin.env`) and keep the file private:
 

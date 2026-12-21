@@ -12,6 +12,13 @@ All paths are under `/api/v1`.
 | GET `/editions/:id` | `Edition` | `reader.html` fetches the edition to find its file URL (the plan mentions this call). Accepts `?t=`. |
 | DELETE `/shelves/:id` | `{ ok }` | Delete a shelf. |
 | DELETE `/shelves/:id/books/:bookId` | `{ ok }` | Same as `DELETE /shelves/:id/books` with `{ bookId }`, for clients that can't send a DELETE body. Both work. |
+| GET `/trash` | `TrashResponse` `{ items: TrashItem[], days }` | Books in the trash, newest first. `TrashItem` is a `BookSummary` plus `trashedAt` and `deleteAfter?` (absent when `days` is 0, meaning the trash never empties on its own). |
+| POST `/trash/:id/restore` | `{ ok }` | Puts a book back with its places, cards and shelves. 404 if it isn't in the trash. |
+| DELETE `/trash/:id` | `{ ok }` | Deletes one book in the trash for good (database rows and its library folder). 404 if it isn't in the trash. |
+| DELETE `/trash` | `{ ok, deleted }` | Empties the trash. |
+| GET `/backups` | `BackupsResponse` | The 50 newest database backups, the schedule (`schedule`, a cron or null when off), whether off-server copies are set up (`offsite`), and the retention (`keepDaily`, `keepWeekly`). |
+| POST `/backups` | `Backup` | "Back up now". Queues a backup for the worker, or returns the one already waiting or running. |
+| GET `/backups/:id/download` | file | The backup (`pg_dump` custom format). Cookie or bearer auth only (no `?t=`). 404 once pruned. |
 
 ## New optional fields
 
@@ -27,6 +34,7 @@ All paths are under `/api/v1`.
 - `POST /sources` body: `kind?` (`folder` default).
 - `POST /review/:cardId` body: `deckId?` – limits `next` to one deck (same as `?deckId` on `/review/next`).
 - `StatusResponse.startedAt?` – when the server process started (ISO time). It changes on every restart, so `mise run deploy` can tell that a deploy has finished.
+- `LibraryHome.trashCount?` – books in the trash. Clients show the Trash entry only when the server sends it.
 - `StudyStats.retentionSamples?` – how many reviews `retention30d` is measured over (reviews of cards already in the review state, last 30 days). `0` means there's no figure yet, so clients show "–" instead of 0%. `hasRetention()` in `packages/shared` does that check and falls back to hiding 0 for older servers.
 
 ## Semantics worth knowing
@@ -35,7 +43,7 @@ All paths are under `/api/v1`.
   `/books/:id/cover`, `/editions/*`, `/events`). Login with `kind: 'web'` (default) also sets the cookie;
   `kind: 'device'` doesn't.
 - **Errors** are `{ error: { code, message } }`. Codes used: `invalid_request` (400, zod validation),
-  `unauthorized`/`invalid_credentials` (401), `not_found` (404), `already_set_up`/`already_exists` (409),
+  `unauthorized`/`invalid_credentials` (401), `not_found` (404), `already_set_up`/`already_exists`/`job_in_progress` (409),
   `rate_limited` (429, login is limited to 5/min/IP), `internal` (500).
 - **First run**: `POST /setup` also adds `SOURCES_DIR` itself as a source labelled "Sources" and starts a scan
   (turn off with `AUTO_SOURCE=false`).
@@ -63,9 +71,19 @@ All paths are under `/api/v1`.
   `candidateBookId`; `merge` on a `duplicate` with a second edition removes that extra edition; `dismiss` and
   `keep_separate` just close the item. `find_details` items can only be dismissed in this build.
 - **SSE** (`GET /events`): events `hello` (on connect), `job` (`Job`), `library` (`{ reason, bookId? }`, reasons:
-  `imported`, `progress`, `book_updated`, `book_deleted`, `sources`, `needs_look`). A `: ping` comment every 25 s.
+  `imported`, `progress`, `book_updated`, `book_deleted`, `book_trashed`, `book_restored`, `sources`, `needs_look`). A `: ping` comment every 25 s.
 - **Covers**: `coverUrl` includes `?v=<updatedAt>` for cache busting; `?size=sm` is ~320 px wide, default ~1200 px.
   Ebook covers replace audiobook art when both exist.
+- **Trash** (data safety): `DELETE /books/:id` moves the book to the trash instead of deleting it at once (same
+  request and response, so older apps keep working; their wording just says "delete"). It answers 409
+  `job_in_progress` while a job for the book is queued, running or paused. A trashed book is left out of every
+  list, count, search, shelf, deck and the review queue; `GET /books/:id` and `PATCH` answer 404. Its files, covers,
+  places, cards and shelves stay until the trash is emptied, so restoring brings everything back. The worker
+  deletes books trashed more than `TRASH_DAYS` (default 30) days ago, once a day. A scan doesn't import a copy of a
+  trashed book again. SSE `library` reasons add `book_trashed` and `book_restored`.
+- **Backups**: `Backup` is `{ id, kind: daily|weekly|manual, status: queued|running|done|failed, createdAt,
+  finishedAt?, sizeBytes?, error?, uploaded, uploadError?, downloadUrl? }`. `uploaded` means the off-server copy is
+  in the bucket. See [Deploying](Deploying#backups).
 - **Progress PUT** with an older `clientUpdatedAt` than the stored one returns the stored progress unchanged (200).
 
 ## Narration and read-along

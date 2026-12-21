@@ -514,7 +514,8 @@ A one-click Dokploy template is planned (see the [issues](https://github.com/odd
 ### Upgrades and backups
 
 - Database migrations run automatically when the server starts; the worker waits for them.
-- Planned: a scheduled backup job writes a Postgres dump to the library volume (or bucket), keeping the last 7 daily and 4 weekly dumps, with a documented restore procedure tested in CI against a sample library. Until then, back up the database and library volumes with the host's normal tools (see [Deploying](Deploying#backups)).
+- A scheduled backup job (pg-boss cron, worker) writes a `pg_dump` custom-format file to `.carrel-backups/` in the library volume, keeping the last 7 daily and 4 weekly dumps plus 3 made on demand, and uploads each to an S3-compatible bucket when one is configured. Each backup is a row in `backups` (status, size, bucket key). `restore <file>` replaces the database in one transaction (it drops every schema, then applies the dump, and commits only if the whole dump applied). Backup, change, restore is tested in CI. The library volume is backed up with the host's tools (see [Deploying](Deploying#backups)).
+- Deleted books go to a trash first: `books.deleted_at` is set, and every query that lists, counts or searches books leaves them out (Row-level security can't do this, because Carrel connects as the database owner). The worker deletes them for good after `TRASH_DAYS`.
 
 ### Sizing
 

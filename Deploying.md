@@ -20,14 +20,14 @@ Throughout this page, `carrel.example.com` stands for your domain and `your-serv
 | `server` | The API, the web app and the reader bundle on port 3000. Runs database migrations on start. Health check: `GET /healthz`. |
 | `worker` | Imports, scans and narration jobs. Same image as the server, started with the `worker` role. |
 
-The image is built from the repository's `Dockerfile` (Node 24 with ffmpeg). There is no published image yet, so the first deploy builds it on the server.
+The image is built from the repository's `Dockerfile` (Node 24 with ffmpeg, and the Postgres 17 client tools for backups). There is no published image yet, so the first deploy builds it on the server.
 
 Data lives in Docker volumes:
 
 | Volume | Mounted at | Holds |
 |---|---|---|
 | `carrel-db` | `/var/lib/postgresql/data` | The database |
-| `carrel-library` | `/data/library` | Carrel's own copy of every book, in readable `Author/Title [id]/` folders with a `book.json` each |
+| `carrel-library` | `/data/library` | Carrel's own copy of every book, in readable `Author/Title [id]/` folders with a `book.json` each, and the database backups in `.carrel-backups/` |
 | `carrel-sources` (or a host folder) | `/data/sources` | The folders Carrel watches for new books |
 
 No host port is published by default: a reverse proxy (Dokploy's Traefik, or your own) reaches the `server` container on port 3000.
@@ -45,6 +45,10 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | `TZ` | No | Time zone for "today" in study stats and the new-cards-a-day limit. Default `UTC`. |
 | `WATCH_POLLING` | No | `true` if new files in the sources folder aren't noticed (network shares, some Docker setups). |
 | `LOG_LEVEL` | No | `debug`, `info` (default), `warn` or `error`. |
+| `BACKUP_CRON` | No | When the worker backs up the database, as a cron in `TZ`. Default `0 3 * * *` (03:00 every day); `off` turns automatic backups off. See [Backups](#backups). |
+| `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` | No | How many daily and weekly backups to keep. Default 7 and 4. |
+| `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | No | An S3-compatible bucket for off-server copies of each backup. Also `BACKUP_S3_REGION` (default `auto`), `BACKUP_S3_PREFIX` (default `carrel/`) and `BACKUP_S3_PATH_STYLE` (default `true`). |
+| `TRASH_DAYS` | No | Days a deleted book stays in the trash before it's deleted for good. Default 30; `0` keeps it until you empty the trash. |
 
 Other settings the server reads (`SCAN_CRON`, default every 30 minutes; `AUTO_SOURCE`; `CORS_ORIGINS`; and more) are listed at the bottom of `.env.example`. To pass one that the compose file doesn't list, add it to the `environment` of both `server` and `worker` in a `docker-compose.override.yml`.
 
@@ -124,10 +128,40 @@ docker compose up -d --build
 
 ## Backups
 
-Built-in scheduled backups are planned (see the [issues](https://github.com/oddrationale/carrel/issues)). Until then, back up two things with your usual tools, and keep the copies off the server:
+A complete backup is two things: **the database** (catalog, reading and listening places, shelves, flashcards and review history, settings) and **the library volume** (`carrel-library`: Carrel's copy of every book and each book's `book.json`). Carrel backs up the database itself. Back up the library volume with your usual tools; your sources folder holds the originals.
 
-- **The database**, for example `docker compose exec postgres pg_dump -U carrel carrel > carrel.sql`.
-- **The library volume** (`carrel-library`), which holds Carrel's copy of every book and each book's `book.json`. Your sources folder holds the originals.
+### Database backups
+
+The worker runs `pg_dump` every day at 03:00 in `TZ` (`BACKUP_CRON`) and writes the dump to `.carrel-backups/` in the library volume. It keeps the newest 7 daily and 4 weekly backups (`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`) and the newest 3 made with **Back up now**, and deletes older ones. A backup made while the last weekly one is about a week old counts as weekly.
+
+Settings → Backups in the web app shows the backups, makes one on demand and downloads any of them. From a computer, `mise run admin -- backup` makes a backup and downloads it (`--latest` downloads the newest one instead); `mise run admin -- backups` lists them.
+
+A backup that only lives on the server is lost with the server's disk. Turn on off-server copies, or download a backup now and then.
+
+### Off-server copies
+
+Set the four `BACKUP_S3_*` variables (endpoint, bucket, access key ID and secret) and the worker uploads each backup to the bucket after making it, and deletes the bucket copy when it prunes the local one. Any S3-compatible storage works: AWS S3, Backblaze B2, Cloudflare R2, MinIO.
+
+1. Create a private bucket, and an access key that can only read and write that bucket.
+2. Put the values in `.env` (or Dokploy's Environment tab), for example for Backblaze B2: `BACKUP_S3_ENDPOINT=https://s3.us-west-002.backblazeb2.com`, `BACKUP_S3_BUCKET=my-carrel-backups`. Cloudflare R2's endpoint is `https://<account id>.r2.cloudflarestorage.com`. Set `BACKUP_S3_REGION` if your provider needs the bucket's region (AWS does).
+3. Redeploy, then press **Back up now**. The backup row says "Copied off the server", or shows the upload error.
+
+A bucket lifecycle rule that keeps object versions for a while protects the copies from being deleted by mistake.
+
+### Restoring
+
+A restore replaces the whole database with the backup, in one transaction: if anything fails, the database is left as it was.
+
+1. Get the backup file onto the server, into the library volume's `.carrel-backups/` folder (it's already there unless you're restoring a downloaded or bucket copy, for example with `docker compose cp carrel-….dump worker:/data/library/.carrel-backups/`).
+2. Stop the server and worker: `docker compose stop server worker`.
+3. Restore: `docker compose run --rm --no-deps worker node apps/server/dist/index.js restore <file name>`, or `restore latest` for the newest backup in the folder. It refuses while the server or worker is still connected (`--force` overrides).
+4. Start them again: `docker compose start server worker`. Migrations newer than the backup run on start.
+
+In Dokploy, run steps 2–4 in a terminal on the server from the compose project's folder, or stop the two services in the UI and run step 3 there.
+
+Restoring an older backup brings back the database as it was then. Books imported later are found again by the next scan, but places and cards made since are gone. Books deleted since come back if their library folders still exist.
+
+The backup and restore are tested in CI against a real Postgres (`apps/server/test/backups.test.ts`).
 
 ## Logs
 
@@ -142,7 +176,6 @@ APKs are built either on Expo's build service (EAS) or locally. The commands bel
 ### Before your first release from a fork
 
 - `apps/mobile/app.config.ts` names the Expo account (`owner`) and the EAS project (`EAS_PROJECT_ID`). Point both at your own Expo project.
-- `apps/mobile/src/lib/url.ts` sets the server address the Connect screen is prefilled with (`DEFAULT_SERVER_URL`). Change it to your server.
 - Expo access: set `EXPO_TOKEN`, or put a token in `expo.token` in the Carrel config folder (`CARREL_CONFIG_DIR`; see [Development](Development#building-the-android-app)), or run `eas login`. Never commit the token.
 
 ### A new APK
