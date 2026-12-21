@@ -64,7 +64,7 @@ flowchart TB
 ```
 
 - **The apps talk only to Carrel.** Chat goes to Carrel's API, which forwards it to the configured agent backend. The apps never hold an agent credential, and switching backends is a server setting.
-- **The chat UI** is `useStream` from `@langchain/react` or CopilotKit, still to be decided (see [Chat client](#chat-client)).
+- **The chat UI** uses `useStream` from `@langchain/react` with a custom transport: each run is a `POST` to Carrel that returns the graph's server-sent events. On Android it uses `expo/fetch` (see [Chat client](#chat-client)).
 - **The agent calls Carrel as the user.** Each run gets a short-lived token scoped to that user, so the agent can do exactly what the user can do in the app, no more.
 - **The sandbox never holds secrets.** Skill scripts that call a provider (text to speech, transcription) reach it through an egress proxy in the agent service that adds the key on the way out and allows only known hosts, the same approach as LangSmith's managed sandboxes. Everything else has no network.
 
@@ -97,7 +97,13 @@ Two options were researched in December 2026.
 | Managed backend later | Point it at the LangSmith deployment | Point it at the LangSmith deployment |
 | Maturity | Stable | Very frequent releases, 2.0 in release candidates |
 
-The research leans to `useStream`, with CopilotKit as the fallback if `useStream` can't stream on Android.
+**Decision: `useStream`.** A spike ([#76](https://github.com/oddrationale/carrel/issues/76)) ran it in an Expo SDK 58 release build on the Android emulator against a Hono route. Tokens streamed as they arrived, `stop()` ended the run on the server, a 90-second run and a run with a 75-second silent gap both finished, and an approval interrupt round trip worked. CopilotKit stays a fallback.
+
+What the spike showed the chat needs:
+
+- **Thread ids from Carrel.** Hermes has no `crypto.randomUUID`, which `useStream` uses to name a new thread. Carrel creates threads and the app passes `threadId` to `submit`, so no native polyfill is needed.
+- **Keep-alive events.** A reverse proxy may close a server-sent-events response that stays quiet too long, so the chat API sends a small event about every 15 seconds during long tool calls.
+- **History and rejoining from Carrel.** A custom transport streams runs but doesn't load past messages. Carrel serves the thread list, the history and the state of a run still in progress, so the app can show it after coming back from the background.
 
 ## Library model
 
@@ -130,7 +136,6 @@ Skills hold the workflows and their rules, and can bundle scripts that run in th
 
 - **Memory and CPU:** the reference server has 2 vCPUs and about 7 GB of RAM for Carrel, Postgres, the agent and sandboxes running ffmpeg. Sandboxes should start on demand and stop when idle.
 - **Sandbox lifetime:** how long a user's container and scratch files live, and how big scratch may grow.
-- **Chat client on Android:** whether `useStream` streams with Expo's `fetch` (long runs, stop, interrupts) decides between it and CopilotKit.
 - **More than one user:** the design is per user from the start, but Carrel is single-user today.
 - **Default local embedding model:** a spike on the reference server compares a few small local models (speed, RAM, search quality on real books) with one API model.
 
