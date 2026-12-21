@@ -203,6 +203,27 @@ CARREL_PASSWORD='your password'
 
 The CLI signs in once and keeps that session's token in `admin-session.json` in the same folder, because the server allows only five sign-ins a minute. It shows up as "Carrel admin CLI" among your sessions. `save-key` reads `openrouter.key` from that folder by default; pass a path, or `-` for stdin.
 
+## Deploying from the terminal
+
+`mise run deploy` deploys your server through your hosting platform's **deploy webhook** and waits until it is back:
+
+```sh
+mise run deploy                # deploy main and wait for the server to restart
+mise run deploy -- --force     # deploy even while jobs are running
+mise run deploy -- --no-wait   # return once the deploy has started
+```
+
+It shows the commit it will deploy (the tip of `origin/main`, with a note if you have local commits that aren't pushed), refuses while jobs are running, calls the webhook with a push event for the branch, and waits until `GET /status` reports a new `startedAt`. A running narration resumes from its last checkpoint after a restart; a scan starts again.
+
+The webhook URL is the only deploy credential it needs, and it can only start a deploy of that one app. Put it in `CARREL_DEPLOY_WEBHOOK`, in the environment or in `admin.env` or `dokploy.env` in the Carrel config folder, and keep the file private. Set `CARREL_DEPLOY_BRANCH` if the platform deploys a branch other than `main`.
+
+```sh
+# ~/.config/carrel/dokploy.env  (chmod 600)
+CARREL_DEPLOY_WEBHOOK=https://dokploy.example.com/api/deploy/compose/<token>
+```
+
+On **Dokploy** the URL is on the app's **Deployments** tab. Dokploy only accepts it while the app's **Autodeploy** setting is on. That doesn't make pushes deploy on their own unless something else calls the webhook, such as a GitHub webhook on the repository, so with none set up, deploys still happen only when you run `mise run deploy`. Other platforms with a deploy webhook that accepts a GitHub-style push work the same way.
+
 ## Building the Android app
 
 ### Locally

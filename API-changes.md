@@ -26,6 +26,7 @@ All paths are under `/api/v1`.
 - `GET /sources/browse` response: `path?` (the browsed folder).
 - `POST /sources` body: `kind?` (`folder` default).
 - `POST /review/:cardId` body: `deckId?` – limits `next` to one deck (same as `?deckId` on `/review/next`).
+- `StatusResponse.startedAt?` – when the server process started (ISO time). It changes on every restart, so `mise run deploy` can tell that a deploy has finished.
 - `StudyStats.retentionSamples?` – how many reviews `retention30d` is measured over (reviews of cards already in the review state, last 30 days). `0` means there's no figure yet, so clients show "–" instead of 0%. `hasRetention()` in `packages/shared` does that check and falls back to hiding 0 for older servers.
 
 ## Semantics worth knowing
