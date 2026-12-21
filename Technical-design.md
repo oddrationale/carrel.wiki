@@ -235,6 +235,8 @@ Sources are watched for file changes, rescanned on a schedule as a fallback, and
 
 ## AI layer
 
+> **Being replaced.** The AI design is moving to a separate agent that uses the library app as a tool; see [AI agent](AI-agent). This section describes the original plan and what the first build ships.
+
 All AI goes through one internal package (`packages/ai`) built on LangChain.js. It owns model selection, cost estimates, usage tracking and tracing, so no other code calls a model provider directly.
 
 **In the first build:** the AI code is in `apps/server/src/services/ai` (OpenRouter client, key storage, voices, spending) and `apps/server/src/worker/narration.ts`. Only OpenRouter is supported.

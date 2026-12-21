@@ -8,6 +8,8 @@ Carrel is a self-hosted home for every book you own, in text or audio. It works 
 
 It treats a book as one thing, whatever form it comes in. When you own the ebook and the audiobook of the same title, Carrel knows they belong together. You can switch between reading and listening without losing your place, or follow the text while the narration plays.
 
+> **Planned change:** AI is moving to a separate agent with its own memory and sandbox that uses the library as a tool, instead of AI features built into the app. See [AI agent](AI-agent).
+
 AI is built in, in three ways:
 
 - **A librarian** you can ask about the book you're in, or about your whole library.

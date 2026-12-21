@@ -1,5 +1,7 @@
 # Narration and read-along
 
+> **Planned change:** narration and read-along will become skills of the [AI agent](AI-agent) instead of an app job. This page describes what is built today.
+
 AI narration and read-along were pulled forward from Phase 3 and built in December 2026 (decided on 2026-12-19). This page is the plan they were built from, updated where the code now differs. It extends the [First build plan](First-build-plan); where they differ for these features, this page wins. What was built differently or added is listed under [API changes](API-changes#narration-and-read-along).
 
 Product behaviour and copy follow [Design decisions](Design-decisions) (heavy-job approval, ceiling, Stop, spending, read-along) and the prototype (`design/prototype/proto_logic.js`: approval sheet, job card, Stop sheet, read-along bar, reader tint and margin rule). Screenshots:

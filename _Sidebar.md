@@ -10,6 +10,7 @@
 
 **Engineering**
 - [Technical design](Technical-design)
+- [AI agent](AI-agent)
 - [Development](Development)
 - [First build plan](First-build-plan)
 - [Narration and read-along](Narration-and-read-along)

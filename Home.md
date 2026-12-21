@@ -17,6 +17,7 @@ The code is at [github.com/oddrationale/carrel](https://github.com/oddrationale/
 ## Engineering
 
 - [Technical design](Technical-design): architecture, stack, data model, AI layer, sync and deployment design.
+- [AI agent](AI-agent): the planned AI design, a separate agent with memory and a sandbox that uses the library app as a tool.
 - [Development](Development): set up the toolchain with mise, run Carrel locally, test, and build the APK.
 - [First build plan](First-build-plan): the historical spec for the first build, with its scope and API contract.
 - [Narration and read-along](Narration-and-read-along): how AI narration and read-along work, from voices to the worker job.

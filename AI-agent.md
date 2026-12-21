@@ -1,0 +1,121 @@
+# AI agent
+
+The design for Carrel's AI: a separate agent that uses the library app as a tool. Decided in December 2026, not built yet. It replaces the AI parts of [Technical design](Technical-design#ai-layer) (the built-in librarian and the AI workflows) and, once built, the narration and read-along pipeline described in [Narration and read-along](Narration-and-read-along). Work is tracked in [GitHub issues](https://github.com/oddrationale/carrel/issues).
+
+## The idea
+
+Carrel splits into two layers.
+
+**The library app manages your library and nothing else.** It imports, stores and organizes books and every file that belongs to them; it reads, plays and keeps your places; it makes, reviews and manages flashcards. It has no AI features of its own.
+
+**The agent is a layer on top.** It's a LangChain deep agent that acts on your behalf through the app's API, with:
+
+- its own **memory** for each user;
+- its own **sandbox** for each user, with tools for audio and ebooks (ffmpeg, ebook conversion and so on) and access to that user's library files;
+- **skills** for the bigger workflows: narration, read-along sync, flashcards, conversions.
+
+Because it combines tools rather than running fixed features, it can take on open-ended requests: "make flashcards from chapter 3", "narrate this book in George", "re-record chapters 4 and 9 with another voice", "turn this PDF into an EPUB". Whatever it makes goes back into the library as new files or new versions; originals are never touched.
+
+## Decisions
+
+| Question | Decision |
+|---|---|
+| Who does AI work | Only the agent. The app does none. |
+| How AI appears in the app | Turning AI on in Settings shows the chat. It can also show buttons such as **Make an audiobook**, but a button only opens a new chat thread with a prepared prompt; everything after that happens in the chat. |
+| How the agent acts | Through the same REST API as the apps, as the signed-in user, plus access to that user's library files in its sandbox. |
+| Language and framework | TypeScript, on Deep Agents (JS), in this monorepo. |
+| Where it runs | Self-hosted first, next to Carrel. LangSmith Managed Agents comes later as an optional backend. |
+| Cost approval | Lives in the agent's skills and instructions: make an estimate, show it, ask, and only then start. Not enforced in code for now; the provider key's own spending cap is the backstop. |
+| Sandbox | One locked-down Docker container per user. MicroVM sandboxes (Firecracker, libkrun) need `/dev/kvm`, which typical VPSes, including the reference server, don't have. gVisor (`runsc`) can add isolation without KVM. |
+
+## Architecture
+
+```mermaid
+flowchart TB
+  web["Web app"]
+  android["Android app"]
+  subgraph carrel["Carrel (library app)"]
+    api["Server · REST API<br/>library, files, flashcards<br/>agent chat front door"]
+    worker["Worker · import, scans"]
+  end
+  subgraph agent["Agent service (self-hosted profile)"]
+    da["Deep agent (TypeScript)<br/>skills · memory · tools"]
+    paid["Provider tools<br/>TTS, transcription (hold the key)"]
+  end
+  sandbox["Per-user sandbox<br/>Docker container, no keys<br/>ffmpeg, ebook tools<br/>library mounted read-only + scratch"]
+  pg[("Postgres<br/>library data · agent threads and memory")]
+  files[("Library files")]
+  ai["AI providers (OpenRouter)"]
+  web --> api
+  android --> api
+  api <--> da
+  da -->|"REST as the user"| api
+  da --> sandbox
+  sandbox -.-> files
+  da --> paid --> ai
+  api --> pg
+  da --> pg
+  api --> files
+  worker --> files
+```
+
+- **The apps talk only to Carrel.** Chat goes to Carrel's API, which forwards it to the configured agent backend. The apps never hold an agent credential, and switching backends is a server setting.
+- **The chat UI uses `useStream`** from `@langchain/react` with a small adapter pointed at Carrel, in the web app and in the Android app (with Expo's streaming `fetch`).
+- **The agent calls Carrel as the user.** Each run gets a short-lived token scoped to that user, so the agent can do exactly what the user can do in the app, no more.
+- **The sandbox has no secrets and no network by default.** Tools that need a provider key (narration, transcription) run in the agent service and drop their results into the sandbox as files, as LangChain's open-source design agent does.
+
+### Runtime profiles
+
+One agent definition, with the parts that differ by host supplied by a runtime profile (the pattern of LangChain's [design agent](https://github.com/langchain-ai/design-agent/blob/main/docs/architecture/README.md)).
+
+| Part | Self-hosted (first) | LangSmith Managed Agents (later) |
+|---|---|---|
+| Agent definition | `createDeepAgent` | `define_deep_agent` (same parameters) |
+| Threads | LangGraph checkpointer on Carrel's Postgres | LangSmith Agent Server |
+| Memory | Store backend on Postgres, routed at `/memories/` | Context Hub memory layers |
+| Sandbox | Docker container per user on the same host | LangSmith Sandboxes (deleted after 10 idle minutes) |
+| Library files | Mounted read-only; new files written to scratch, then added through the API | Downloaded from and uploaded to Carrel's API, so files leave your server |
+| How Carrel reaches it | Internal service on the Compose network | Agent Server API in "backend identity" mode (Carrel passes the user's id) |
+
+The managed profile sends library files to LangSmith, so it has to be something the owner turns on knowingly. The official Agent Server needs a paid licence to self-host, so the self-hosted profile doesn't use it: Carrel runs the graph itself and exposes the small chat API the `useStream` adapter needs.
+
+## Library model
+
+The agent design needs a richer library model, which is worth doing on its own. A book can hold:
+
+- several ebook versions (an original EPUB, a cleaned-up EPUB, a PDF);
+- several complete audiobooks, such as an Audible edition and two AI narrations in different voices;
+- audiobooks assembled from parts, such as chapters narrated by different voices or services, or one chapter re-recorded.
+
+Each audiobook keeps where its audio came from (voice, model, service), and read-along keeps which audiobook and ebook it pairs. The agent adds new versions through the API, so the app stays the one place that decides how files are stored.
+
+## Skills
+
+Skills hold the workflows and their rules. Each one that spends money starts with an estimate and asks before doing paid work.
+
+- **Narration:** pick voices, estimate, ask, narrate chapter by chapter with word timings, assemble the audiobook, and add it as a new audiobook version with read-along data.
+- **Read-along sync:** align an existing audiobook with its ebook (transcribe if needed, then align).
+- **Flashcards:** draft cards following the twenty rules of formulating knowledge and save them to the book's deck as ordinary cards, with no AI label and no accept step.
+- **Conversions:** PDF to EPUB, format changes, splitting or joining audio.
+
+## What changes
+
+- The built-in librarian (top-bar sparkle and **Ask Carrel** button), the narration job and the read-along job are replaced by the agent and its skills. The voice, estimate and spending APIs stay for older Android apps (API changes are additive) but stop being how AI work starts.
+- Two rules change once this is built: "heavy jobs start only after you approve a cost ceiling" becomes "the agent asks before paid work", and the monthly limit becomes a figure shown in the app rather than a hard stop. [Product overview](Product-overview#principles) and the repo's `AGENTS.md` get updated then.
+- The MCP endpoint stays a separate surface for outside AI tools.
+
+## Open questions
+
+- **Memory and CPU:** the reference server has 2 vCPUs and about 7 GB of RAM for Carrel, Postgres, the agent and sandboxes running ffmpeg. Sandboxes should start on demand and stop when idle.
+- **Sandbox lifetime:** how long a user's container and scratch files live, and how big scratch may grow.
+- **`useStream` on Android:** it should work with Expo's streaming `fetch`, but nobody has confirmed it yet.
+- **More than one user:** the design is per user from the start, but Carrel is single-user today.
+
+## Sources
+
+- [LangSmith Managed Agents](https://www.langchain.com/blog/langsmith-managed-agents) (December 2026) and its [docs](https://docs.langchain.com/langsmith/python/managed-agents-overview)
+- [Design agent](https://github.com/langchain-ai/design-agent), especially its architecture and self-hosting docs
+- [Deep Agents for JavaScript](https://docs.langchain.com/oss/javascript/deepagents/overview): backends, sandboxes, skills, interrupts
+- [`@langchain/react`](https://reference.langchain.com/javascript/langchain-react) (`useStream`, custom adapters)
+- [Standalone Agent Server](https://docs.langchain.com/langsmith/deploy-standalone-server) (licence requirement for self-hosting)
+- [gVisor platforms](https://gvisor.dev/docs/architecture_guide/platforms/) (systrap needs no KVM)
