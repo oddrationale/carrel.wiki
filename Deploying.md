@@ -49,6 +49,7 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` | No | How many daily and weekly backups to keep. Default 7 and 4. |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | No | An S3-compatible bucket for off-server copies of each backup. Also `BACKUP_S3_REGION` (default `auto`), `BACKUP_S3_PREFIX` (default `carrel/`) and `BACKUP_S3_PATH_STYLE` (default `true`). |
 | `TRASH_DAYS` | No | Days a deleted book stays in the trash before it's deleted for good. Default 30; `0` keeps it until you empty the trash. |
+| `UPLOAD_MAX_MB` | No | Largest file the apps and the AI librarian can upload (an edition, chapter audio, a summary file), in MB. Default 4096. Unfinished uploads wait in the library volume (`.carrel-uploads`, or `UPLOAD_DIR`) and are deleted after a day. A reverse proxy in front of Carrel needs a body limit at least this large. |
 
 Other settings the server reads (`SCAN_CRON`, default every 30 minutes; `AUTO_SOURCE`; `CORS_ORIGINS`; and more) are listed at the bottom of `.env.example`. To pass one that the compose file doesn't list, add it to the `environment` of both `server` and `worker` in a `docker-compose.override.yml`.
 

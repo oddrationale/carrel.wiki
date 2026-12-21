@@ -150,6 +150,16 @@ Postgres is the only stateful service. It holds the catalog, user data, search i
 
 **In the first build:** the schema is in `apps/server/src/db/schema.ts` (Drizzle; migrations in `apps/server/drizzle`). Only the tables the built features need exist, and `text_segments` holds one row per paragraph rather than per sentence.
 
+### Editions, provenance and derived content
+
+Built in the library-model stage ([#56](https://github.com/oddrationale/carrel/issues/56)); the endpoints are on [API changes](API-changes).
+
+- **Provenance.** Editions, files (chapter audio) and derived versions carry one JSON structure: `madeBy` (`import`, `owner` or `librarian`), and optionally `service`, `provider`, `model`, `voice`, `voiceName`, `costUsd` and `note`. Something is AI-made when `model` is set. Editions also record `source_edition_id` (the ebook a narration was read from).
+- **Several editions of a kind.** A book can hold several EPUBs and several audiobooks (a bought recording and AI narrations). `books.preferred_ebook_id` / `preferred_audiobook_id` hold the owner's pick; without one, Read and Listen open the edition with the most recent place, else the first EPUB, else a recorded audiobook, else the newest AI narration. Only openable editions count. Removing an edition deletes its library files, places and derived content, marks its source file `removed` so a scan doesn't import it again, and is refused for a book's last edition or while a job runs.
+- **Chapter audio.** An audiobook added with `chapterAudio` keeps one file per chapter, so the librarian (or the owner) can redo a single chapter. Replaced files get `replaced_at` and stay on disk until removed; the edition's `version` goes up. Read-along spans, transcript lines and listening places are moved to the new timeline as new versions; those inside replaced chapters are dropped.
+- **Derived content.** `derived_items` (book, kind, title, scope, source editions, `reaches`) and `derived_versions` (version number, provenance, format, inline body or a file under `<book>/derived/<item>-v<n>.<ext>`). Every regeneration is a new version; old ones are kept until removed. Kinds are open-ended (`summary`, `chapter_notes`, `study_guide`, …); two have fixed shapes: `read_along` (sources: the audiobook and the ebook; body `{ granularity, coverage, spans }`; this replaced the `alignments` tables) and `transcript` (scope: the audiobook; body `{ language?, segments }`). The newest transcript is indexed into `text_segments` with `start_ms`, so search can return audio hits (`?transcripts=true`). `reaches` (0–1) lets clients hide an item past the reader's furthest place.
+- **Uploads.** Files come in through `POST /uploads` (the raw body is streamed to `LIBRARY_DIR/.carrel-uploads` with its SHA-256), then a JSON call refers to the upload id. The trash-cleanup job deletes uploads older than a day.
+
 ### Positions
 
 A position is a single locator type used everywhere: `{ edition, cfi?, page?, offset?, audioMs? }`. (The first build's `Locator` is `{ editionId, href?, cfi?, fraction?, audioMs?, para? }`; see [First build plan](First-build-plan) and [API changes](API-changes).)
@@ -448,7 +458,7 @@ Alignment itself is local computation; its only cost is the transcript.
 1. Normalize ebook sentences and transcript words (case, punctuation, numbers spelled out).
 2. Anchor: find long exact word runs shared by both, chapter by chapter.
 3. Fill between anchors with a sequence alignment that tolerates small differences.
-4. Write sentence-to-time spans to `alignment_spans` and compute coverage (share of sentences matched, share of audio used).
+4. Write sentence-to-time spans (since the library-model stage: a `read_along` derived item, see [Editions, provenance and derived content](#editions-provenance-and-derived-content)) and compute coverage (share of sentences matched, share of audio used).
 5. On request, export an EPUB 3 with media overlays (SMIL files pointing at the audio).
 
 Spans can be finer than a sentence: a long sentence is split at the narrator's pauses, so the highlight follows the spoken phrase. The reader uses the covered ranges directly: inside them it marks the spoken phrase with a tint and a margin rule, and outside them it highlights nothing and the read-along bar says the text isn't synced there.

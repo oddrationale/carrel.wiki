@@ -124,7 +124,7 @@ Each audiobook keeps where its audio came from (voice, model, service), and read
 - **versions**, so remaking a summary keeps the old one;
 - a **spoiler position**: how far into the book it reaches, so it can stay hidden past where you are.
 
-Derived content shows on the book page and is included in the library export.
+Derived content shows on the book page and is included in the library export. The app side of this data model (editions with provenance, chapter audio, choosing editions, derived content with versions, transcripts and uploads) is built; see [Technical design](Technical-design#editions-provenance-and-derived-content). The export is still to come ([#18](https://github.com/oddrationale/carrel/issues/18)).
 
 **Embeddings are library data.** Chunks and vectors are another representation of a book, like its full-text index, so the app makes and stores them and offers vector and hybrid search. The agent uses that search as a tool. Whether the embedding model runs locally on the server or through a provider API is still open (see [Open questions](#open-questions)).
 

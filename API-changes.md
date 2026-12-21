@@ -19,6 +19,23 @@ All paths are under `/api/v1`.
 | GET `/backups` | `BackupsResponse` | The 50 newest database backups, the schedule (`schedule`, a cron or null when off), whether off-server copies are set up (`offsite`), and the retention (`keepDaily`, `keepWeekly`). |
 | POST `/backups` | `Backup` | "Back up now". Queues a backup for the worker, or returns the one already waiting or running. |
 | GET `/backups/:id/download` | file | The backup (`pg_dump` custom format). Cookie or bearer auth only (no `?t=`). 404 once pruned. |
+| POST `/uploads?name=` | `Upload` `{ id, name, sizeBytes, sha256 }` (201) | Library model. The raw file is the request body (any content type). Use the id in the JSON calls below within a day; unused uploads are deleted. 413 `too_large` over `UPLOAD_MAX_MB`, 400 `upload_failed` for an empty or interrupted upload. |
+| POST `/books/:id/editions` | `Edition` (201) | Add an edition from uploads (`CreateEditionRequest`): one ebook file or an audiobook's tracks, with `title?`, `narrators?`, `provenance?` (default `{ madeBy: 'owner' }`), `sourceEditionId?`, `preferred?` and `chapterAudio?` (each file is one chapter's audio that can be replaced on its own). Kind and format come from the file name. 409 `duplicate` (same file already in the book), 400 `unsupported_format` / `unreadable`. |
+| PATCH `/editions/:id` | `Edition` | Rename (`title`, `narrators`) or choose it as the edition that opens for its kind (`preferred: true`; `false` lets Carrel choose again). |
+| DELETE `/editions/:id` | `{ ok }` | Remove an edition for good: its library files, places, read-along and transcript. Source files stay and aren't imported again. 409 `last_edition` (the book's only edition), 409 `job_in_progress`. |
+| POST `/editions/:id/segments` | `Edition` | Chapter audio: add or replace chapters (`segments: [{ upload, title?, provenance?, replace?, at? }]`). Replaced audio is kept (as `replacedFiles`) until removed. The edition's `version` goes up; read-along, transcript and listening places are moved to the new timeline. 400 `bad_index`. |
+| DELETE `/editions/:id/replaced` | `Edition` | Delete the audio that newer chapter audio replaced. |
+| PUT `/editions/:id/alignment` | `DerivedItem` | Store read-along sync for this audiobook and `ebookEditionId` (`granularity`, `coverage`, `spans`, `provenance`). A new version when the pair already has one. |
+| PUT `/editions/:id/transcript` | `DerivedItem` | Store a transcript of this audiobook (`segments: [{ startMs, endMs, text, speaker? }]`, `language?`, `provenance`). A new version when one exists. Its text becomes searchable. |
+| GET `/editions/:id/transcript` | `TranscriptResponse` | The newest transcript: `{ id, editionId, version, provenance, language?, segments }`. 404 when there is none. |
+| GET `/books/:id/derived?kind=` | `{ items: DerivedItem[] }` | Summaries, notes, transcripts, read-along data and anything else made from the book. |
+| POST `/books/:id/derived` | `DerivedItemDetail` (201) | Add an item (`CreateDerivedRequest`: `kind`, `title`, `scope?`, `sources?`, `reaches?`, `provenance`, `format`, and `body` (inline, up to 2 MB) or `upload`). Kinds `read_along` and `transcript` go through the edition endpoints above. 400 `bad_source` for a source edition of another book. |
+| GET `/derived/:id?version=` | `DerivedItemDetail` | The item with the inline `body` of the newest version (or `version`), `shown` and `history`. |
+| GET `/derived/:id/content?version=` | file | The raw content. Accepts `?t=`. |
+| POST `/derived/:id/versions` | `DerivedItemDetail` | Make it again: a new version; older ones are kept until removed. |
+| PATCH `/derived/:id` | `DerivedItemDetail` | Rename, or change `reaches`. |
+| DELETE `/derived/:id` | `{ ok }` | Remove the item and every version. |
+| DELETE `/derived/:id/versions/:version` | `DerivedItemDetail` | Remove one version. 409 `only_version` for the last one. |
 
 ## New optional fields
 
@@ -36,6 +53,21 @@ All paths are under `/api/v1`.
 - `StatusResponse.startedAt?` – when the server process started (ISO time). It changes on every restart, so `mise run deploy` can tell that a deploy has finished.
 - `LibraryHome.trashCount?` – books in the trash. Clients show the Trash entry only when the server sends it.
 - `StudyStats.retentionSamples?` – how many reviews `retention30d` is measured over (reviews of cards already in the review state, last 30 days). `0` means there's no figure yet, so clients show "–" instead of 0%. `hasRetention()` in `packages/shared` does that check and falls back to hiding 0 for older servers.
+- **Library model** (see [Technical design](Technical-design#editions-provenance-and-derived-content)):
+  - `Edition`: `provenance?` (`Provenance` `{ madeBy: import|owner|librarian, service?, provider?, model?, voice?,
+    voiceName?, costUsd?, note? }`; AI-made means `model` is set), `sourceEditionId?`, `version?`, `preferred?`,
+    `segments?` (chapter audio: `{ index, fileId, title, startMs, durationMs, provenance? }`), `replacedFiles?` and
+    `hasTranscript?`. AI narrations keep `narration` for older apps.
+  - `BookDetail`: `preferred?` `{ ebook?, audiobook? }`: the edition of each kind that Read and Listen open (the
+    owner's pick, else the one with the most recent place, else the first EPUB / a recorded audiobook / the newest
+    AI narration; `Edition.preferred` marks only the owner's pick). `reading` and `listening` are the places in
+    those editions. `readAlongs?` (every synced pair), `derived?` (`DerivedItem[]`, without content) and `furthest?` (the furthest place in any edition, 0–1).
+    `ReadAlong.id?` is the derived item.
+  - `DerivedItem`: `{ id, bookId, kind, title, scope { editionId?, chapter?, start?, end? }, sources, reaches?,
+    version, versions, provenance, format, sizeBytes, contentUrl, createdAt, updatedAt }`. `reaches` is how far into
+    the book it goes (0–1); clients hide an item past `furthest` until asked. Show unknown kinds generically.
+  - `GET /search`: `transcripts=true` also returns transcript passages, which carry `Passage.audioMs?` (play from
+    there). Without it, results are as before.
 
 ## Semantics worth knowing
 
@@ -43,7 +75,8 @@ All paths are under `/api/v1`.
   `/books/:id/cover`, `/editions/*`, `/events`). Login with `kind: 'web'` (default) also sets the cookie;
   `kind: 'device'` doesn't.
 - **Errors** are `{ error: { code, message } }`. Codes used: `invalid_request` (400, zod validation),
-  `unauthorized`/`invalid_credentials` (401), `not_found` (404), `already_set_up`/`already_exists`/`job_in_progress` (409),
+  `unauthorized`/`invalid_credentials` (401), `not_found` (404), `already_set_up`/`already_exists`/`job_in_progress`/`duplicate`/`last_edition`/`only_version` (409),
+  `too_large` (413), `unsupported_format`/`unreadable`/`bad_index`/`bad_source`/`upload_failed` (400),
   `rate_limited` (429, login is limited to 5/min/IP), `internal` (500).
 - **First run**: `POST /setup` also adds `SOURCES_DIR` itself as a source labelled "Sources" and starts a scan
   (turn off with `AUTO_SOURCE=false`).
@@ -71,7 +104,8 @@ All paths are under `/api/v1`.
   `candidateBookId`; `merge` on a `duplicate` with a second edition removes that extra edition; `dismiss` and
   `keep_separate` just close the item. `find_details` items can only be dismissed in this build.
 - **SSE** (`GET /events`): events `hello` (on connect), `job` (`Job`), `library` (`{ reason, bookId? }`, reasons:
-  `imported`, `progress`, `book_updated`, `book_deleted`, `book_trashed`, `book_restored`, `sources`, `needs_look`). A `: ping` comment every 25 s.
+  `imported`, `progress`, `book_updated`, `book_deleted`, `book_trashed`, `book_restored`, `sources`, `needs_look`, `edition_added`, `edition_changed`,
+  `edition_removed`, `derived_changed`). A `: ping` comment every 25 s.
 - **Covers**: `coverUrl` includes `?v=<updatedAt>` for cache busting; `?size=sm` is ~320 px wide, default ~1200 px.
   Ebook covers replace audiobook art when both exist.
 - **Trash** (data safety): `DELETE /books/:id` moves the book to the trash instead of deleting it at once (same
@@ -123,8 +157,10 @@ The endpoints and fields in [Narration and read-along](Narration-and-read-along#
 - **`Job.pauseReason`** is `ceiling`, `credits` (OpenRouter answered 402: out of credit) or `error` (the provider
   failed after some audio was paid for; `error` says why). Credit and error pauses keep the audio made so far
   instead of failing the job; `approve-ceiling` with the same `ceilingUsd` resumes it without paying twice.
-- **`BookDetail.readAlong`**: the most recently made alignment for the book (so after narrating twice, the newer
-  narration is the read-along one).
+- **`BookDetail.readAlong`**: the pair of the editions that open by default (the owner's choice, else the one
+  with the latest place, else for audiobooks a recorded one or the newest AI narration); else a pair with the
+  ebook or audiobook that opens; else the newest. `readAlongs` lists every pair. Alignments are stored as derived
+  content of kind `read_along` (versions kept), so `GET /editions/:id/alignment` returns the newest version.
 - **`GET /editions/:audioEditionId/alignment?ebook=`** → `{ granularity, audioEditionId, ebookEditionId,
   coverage, spans }` (`ebook` optional: defaults to the newest alignment of that audiobook). Accepts `?t=`.
   Span: `{ href, para, start?, end?, startMs, endMs }` — `href` is the spine document path inside the EPUB (same as
