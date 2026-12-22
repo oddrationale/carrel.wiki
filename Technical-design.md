@@ -464,6 +464,8 @@ Each pipeline is a worker job. Only import is free; every other pipeline is a pa
 5. Copy or move files into the library layout and write `book.json`.
 6. Run linking: identifier match, then normalized title and author. Strong matches link automatically; others are imported unlinked and listed under Needs a look.
 
+Titles match without their subtitles, so the subtitles are compared too: when both books have one and they differ (volumes, regional editions), they stay separate books. Carrel asks only when the new file could be the book's other format (an ebook for an audiobook, or the reverse), and never when the titles differ only in a number.
+
 The first build's import rules are in the [First build plan](First-build-plan#import-and-linking-details-worker-pg-boss).
 
 ### Transcription (paid)

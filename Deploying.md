@@ -101,7 +101,7 @@ Copy books into the sources folder on the server, for example:
 rsync -av ~/Books/ your-server:/srv/carrel/sources/my-books/
 ```
 
-Carrel notices new files and imports them on its own; a scheduled rescan (every 30 minutes) catches anything the watcher misses, and Settings → Sources → **Scan now** scans at once. Originals are never changed: Carrel copies each book into its library volume. Ebooks (EPUB, plus PDF metadata), M4B/M4A/MP3 audiobooks and folders of MP3s are imported; Calibre folders (`metadata.opf`) and Libation folders (`[ASIN]` in the name) are understood. Anything Carrel is unsure about shows under **Needs a look**.
+Carrel notices new files and imports them on its own; a scheduled rescan (every 30 minutes) catches anything the watcher misses, and Settings → Sources → **Scan now** scans at once. Originals are never changed: Carrel copies each book into its library volume. Ebooks (EPUB, plus PDF metadata), M4B/M4A/MP3 audiobooks and folders of MP3s are imported; Calibre folders (`metadata.opf`) and Libation folders (`[ASIN]` in the name) are understood. A Calibre `cover.jpg` is used when an ebook has no cover of its own, and adding one later gives the book its cover at the next scan. PDFs that are encrypted or have odd details are still imported, with whatever could be read. An ebook and an audiobook of the same book become one book; volumes and editions with different subtitles stay separate books. Anything Carrel is unsure about shows under **Needs a look**.
 
 To try Carrel with a small public-domain library (Standard Ebooks EPUBs and AI-narrated audiobooks from Project Gutenberg's open audiobook collection):
 
