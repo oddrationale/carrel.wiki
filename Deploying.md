@@ -12,13 +12,14 @@ Throughout this page, `carrel.example.com` stands for your domain and `your-serv
 
 ## What runs
 
-`docker-compose.yml` in the repository defines three services:
+`docker-compose.yml` in the repository defines four services:
 
 | Service | What it does |
 |---|---|
 | `postgres` | Postgres 17 with pgvector (`pgvector/pgvector:pg17`). Holds the catalog, progress, cards, search index and job queue. |
 | `server` | The API, the web app and the reader bundle on port 3000. Runs database migrations on start. Health check: `GET /healthz`. |
 | `worker` | Imports, scans and backups. Same image as the server, started with the `worker` role. |
+| `agent` | The built-in [librarian](AI-agent#the-built-in-librarian). Same image, started with the `agent` role; about 140 MB of memory. It has no volumes and no public port, and does nothing until the owner turns the librarian on. |
 
 The image is built from the repository's `Dockerfile` (Node 24 with ffmpeg, and the Postgres 17 client tools for backups). There is no published image yet, so the first deploy builds it on the server.
 
@@ -39,12 +40,14 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | Variable | Required | What it does |
 |---|---|---|
 | `PUBLIC_URL` | Yes | The address people use, e.g. `https://carrel.example.com`. An `https://` URL turns on Secure cookies and HSTS. |
-| `SESSION_SECRET` | Yes | A long random string, e.g. from `openssl rand -hex 32`. Keep it stable: it signs the file links agents use, which stop working when it changes. |
+| `SESSION_SECRET` | Yes | A long random string, e.g. from `openssl rand -hex 32`. Keep it stable: it signs the file links agents use and encrypts the OpenRouter key saved in Settings; both stop working when it changes. |
 | `POSTGRES_PASSWORD` | Yes | Database password. `POSTGRES_USER` and `POSTGRES_DB` default to `carrel`. |
 | `SOURCES_PATH` | No | A host folder to watch for books, e.g. `/srv/carrel/sources`. A host path makes it a bind mount; without it, a named volume is used. |
 | `TZ` | No | Time zone for "today" in study stats and the new-cards-a-day limit. Default `UTC`. |
 | `WATCH_POLLING` | No | `true` if new files in the sources folder aren't noticed (network shares, some Docker setups). |
 | `LOG_LEVEL` | No | `debug`, `info` (default), `warn` or `error`. |
+| `OPENROUTER_API_KEY` | No | The librarian's key, used instead of one saved in Settings. The librarian stays off until the owner turns it on. |
+| `AGENT_URL` | No | Where the librarian's service is. Set it empty (`AGENT_URL=`) to leave the librarian out; then the `agent` service can go too. |
 | `BACKUP_CRON` | No | When the worker backs up the database, as a cron in `TZ`. Default `0 3 * * *` (03:00 every day); `off` turns automatic backups off. See [Backups](#backups). |
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` | No | How many daily and weekly backups to keep. Default 7 and 4. |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | No | An S3-compatible bucket for off-server copies of each backup. Also `BACKUP_S3_REGION` (default `auto`), `BACKUP_S3_PREFIX` (default `carrel/`) and `BACKUP_S3_PATH_STYLE` (default `true`). |
@@ -105,11 +108,21 @@ To try Carrel with a small public-domain library (Standard Ebooks EPUBs and AI-n
 docker compose exec server sh scripts/fetch-samples.sh /data/sources
 ```
 
+## The librarian (optional)
+
+Carrel has a built-in AI librarian that answers questions about your books, makes flashcards and writes notes. It is off until you turn it on.
+
+1. Make a key at [openrouter.ai](https://openrouter.ai/settings/keys), and give it a credit limit there: that is what caps the cost.
+2. In Carrel, open **Settings → Librarian**, turn it on and paste the key. It is checked and stored encrypted.
+3. Pick a model if you like; each shows its price. Settings shows what the chats cost this month.
+
+While it is on, the passages it reads to answer you are sent to OpenRouter and the model's provider. The reverse proxy must not buffer responses for long: answers stream, with a sign of life every 15 seconds.
+
 ## Connecting an AI agent (optional)
 
-Carrel calls no AI provider and needs no AI key. To use your library from Claude or ChatGPT, or from an agent on your computer such as Claude Code or Codex, open **Settings → Connections** and follow the steps there. Claude and ChatGPT sign in on a page of your server, which needs `PUBLIC_URL` to be the `https` address people use. Agents reach Carrel at `<PUBLIC_URL>/mcp`, so the reverse proxy must pass on that path, `/oauth/` and `/.well-known/` like any other, including the `Authorization` header. When you connect an app, the server reads its maker's published details from `claude.ai` or `chatgpt.com`. See [AI agent → MCP server](AI-agent#mcp-server).
+Outside agents need no AI key in Carrel. To use your library from Claude or ChatGPT, or from an agent on your computer such as Claude Code or Codex, open **Settings → Connections** and follow the steps there. Claude and ChatGPT sign in on a page of your server, which needs `PUBLIC_URL` to be the `https` address people use. Agents reach Carrel at `<PUBLIC_URL>/mcp`, so the reverse proxy must pass on that path, `/oauth/` and `/.well-known/` like any other, including the `Authorization` header. When you connect an app, the server reads its maker's published details from `claude.ai` or `chatgpt.com`. See [AI agent → MCP server](AI-agent#mcp-server).
 
-`OPENROUTER_API_KEY` and the other `OPENROUTER_*` variables from earlier versions do nothing now; remove them. A key saved in Settings by an earlier version is unused too, and Settings → Connections offers to remove it. Upgrading cancels a narration that is still running.
+The `OPENROUTER_*` variables of the old narration job do nothing now, except `OPENROUTER_API_KEY`, which the librarian uses once it is turned on. A key saved in Settings by a version that narrated books is unused, and Settings → Connections offers to remove it. Upgrading cancels a narration that is still running.
 
 ## Moving to a new domain
 
@@ -154,11 +167,11 @@ A bucket lifecycle rule that keeps object versions for a while protects the copi
 A restore replaces the whole database with the backup, in one transaction: if anything fails, the database is left as it was.
 
 1. Get the backup file onto the server, into the library volume's `.carrel-backups/` folder (it's already there unless you're restoring a downloaded or bucket copy, for example with `docker compose cp carrel-….dump worker:/data/library/.carrel-backups/`).
-2. Stop the server and worker: `docker compose stop server worker`.
-3. Restore: `docker compose run --rm --no-deps worker node apps/server/dist/index.js restore <file name>`, or `restore latest` for the newest backup in the folder. It refuses while the server or worker is still connected (`--force` overrides).
-4. Start them again: `docker compose start server worker`. Migrations newer than the backup run on start.
+2. Stop the server and worker: `docker compose stop server worker agent`.
+3. Restore: `docker compose run --rm --no-deps worker node apps/server/dist/index.js restore <file name>`, or `restore latest` for the newest backup in the folder. It refuses while the server, worker or agent is still connected (`--force` overrides).
+4. Start them again: `docker compose start server worker agent`. Migrations newer than the backup run on start.
 
-In Dokploy, run steps 2–4 in a terminal on the server from the compose project's folder, or stop the two services in the UI and run step 3 there.
+In Dokploy, run steps 2–4 in a terminal on the server from the compose project's folder, or stop the three services in the UI and run step 3 there.
 
 Restoring an older backup brings back the database as it was then. Books imported later are found again by the next scan, but places and cards made since are gone. Books deleted since come back if their library folders still exist.
 
@@ -166,7 +179,7 @@ The backup and restore are tested in CI against a real Postgres (`apps/server/te
 
 ## Logs
 
-`docker compose logs -f server worker` (or the Logs tab in Dokploy). Set `LOG_LEVEL=debug` for more detail.
+`docker compose logs -f server worker agent` (or the Logs tab in Dokploy). Set `LOG_LEVEL=debug` for more detail.
 
 ## Android app releases
 

@@ -2,7 +2,7 @@
 
 The design for Carrel's AI: agents that use the library app as a tool. Decided in December 2026. It replaces the AI parts of [Technical design](Technical-design#ai-layer) (the built-in librarian and the AI workflows) and the narration and read-along pipeline described in [Narration and read-along](Narration-and-read-along). Work is tracked in [GitHub issues](https://github.com/oddrationale/carrel/issues); the order is under [Plan](#plan).
 
-**MCP first.** Every AI feature is first built and proven with an outside agent, such as Claude Code or Codex, connected to Carrel's [MCP server](#mcp-server). Carrel serves the tools, the skills and the long-running tasks; the outside agent brings the model, runs the skills and pays for its own AI work. Once that works end to end, the built-in librarian is built on the same MCP server and the same skills (decided on 2026-12-21).
+**MCP first.** Every AI feature is first built and proven with an outside agent, such as Claude Code or Codex, connected to Carrel's [MCP server](#mcp-server). Carrel serves the tools, the skills and the long-running tasks; the outside agent brings the model, runs the skills and pays for its own AI work. The built-in librarian is built on the same MCP server and the same skills (decided on 2026-12-21); its first version is [built](#the-built-in-librarian).
 
 ## The idea
 
@@ -22,7 +22,7 @@ Because it combines tools rather than running fixed features, it can take on ope
 
 | Question | Decision |
 |---|---|
-| Who does AI work | Only agents: first an outside agent connected over MCP, later the built-in librarian. The app does none. |
+| Who does AI work | Only agents: an outside agent connected over MCP, or the built-in librarian, which is off until the owner turns it on. The app itself does none. |
 | Order | MCP first. Tools, skills and tasks are built for outside agents and tested with Claude Code and Codex; the built-in librarian comes after and reuses them. |
 | MCP and the AI setting | The MCP server is not behind the AI setting. It makes no AI calls itself; it gives an outside agent access to the library, the skills and the tasks. Access needs a token the owner created. |
 | Where paid work runs | On the agent's side, with the agent's own model and provider keys. Carrel never calls an AI provider for MCP work. Skills record what they spent in the provenance of what they add. |
@@ -71,7 +71,7 @@ flowchart TB
 ```
 
 - **The apps talk only to Carrel.** Chat goes to Carrel's API, which forwards it to the configured agent backend. The apps never hold an agent credential, and switching backends is a server setting.
-- **The chat UI** uses `useStream` from `@langchain/react` with a custom transport: each run is a `POST` to Carrel that returns the graph's server-sent events. On Android it uses `expo/fetch` (see [Chat client](#chat-client)).
+- **The chat UI** is Carrel's own small client, shared by the web and Android apps (see [Chat client](#chat-client)). On Android it streams with `expo/fetch`.
 - **Agents call Carrel as the user.** An outside agent uses an access token the owner created (read, or read and write). The built-in librarian gets a short-lived token for each run. Either way an agent can do what that user can do in the app, no more.
 - **The sandbox never holds secrets.** Skill scripts that call a provider (text to speech, transcription) reach it through an egress proxy in the agent service that adds the key on the way out and allows only known hosts, the same approach as LangSmith's managed sandboxes. Everything else has no network.
 
@@ -88,11 +88,13 @@ One agent definition, with the parts that differ by host supplied by a runtime p
 | Library files | Mounted read-only; new files written to scratch, then added through the API | Downloaded from and uploaded to Carrel's API, so files leave your server |
 | How Carrel reaches it | Internal service on the Compose network | Agent Server API in "backend identity" mode (Carrel passes the user's id) |
 
-The managed profile sends library files to LangSmith, so it has to be something the owner turns on knowingly. The official Agent Server needs a paid licence to self-host, so the self-hosted profile doesn't use it: Carrel runs the graph itself and exposes the small chat API the `useStream` adapter needs.
+The managed profile sends library files to LangSmith, so it has to be something the owner turns on knowingly. The official Agent Server needs a paid licence to self-host, so the self-hosted profile doesn't use it: Carrel runs the graph itself and serves its own chat API.
 
 ### Chat client
 
-Two options were researched in December 2026.
+**Decision: Carrel's own client** (`ChatSession` in `packages/client/src/chat.ts`, about 300 lines), changed from `useStream` on 2026-12-21 while building it. Carrel's server owns the conversation: it stores the messages, keeps writing the reply when the app is closed, and lets any device follow it. `useStream` with a custom transport streams one run but doesn't load a conversation or rejoin a run, so those parts were ours to write either way, and what was left didn't justify a large dependency in both apps. The server still streams in the format `useStream` reads (`metadata`, `values`, `messages`, `custom`, `error`), so going back stays possible.
+
+The research that came first, from December 2026:
 
 | | `useStream` with a custom transport | CopilotKit (AG-UI) |
 |---|---|---|
@@ -104,17 +106,33 @@ Two options were researched in December 2026.
 | Managed backend later | Point it at the LangSmith deployment | Point it at the LangSmith deployment |
 | Maturity | Stable | Very frequent releases, 2.0 in release candidates |
 
-**Decision: `useStream`.** A spike ([#76](https://github.com/oddrationale/carrel/issues/76)) ran it in an Expo SDK 58 release build on the Android emulator against a Hono route. Tokens streamed as they arrived, `stop()` ended the run on the server, a 90-second run and a run with a 75-second silent gap both finished, and an approval interrupt round trip worked. CopilotKit stays a fallback.
+**The first decision was `useStream`.** A spike ([#76](https://github.com/oddrationale/carrel/issues/76)) ran it in an Expo SDK 58 release build on the Android emulator against a Hono route. Tokens streamed as they arrived, `stop()` ended the run on the server, a 90-second run and a run with a 75-second silent gap both finished, and an approval interrupt round trip worked. CopilotKit stays a fallback.
 
-What the spike showed the chat needs:
+What the spike showed the chat needs, and what was built:
 
 - **Thread ids from Carrel.** Hermes has no `crypto.randomUUID`, which `useStream` uses to name a new thread. Carrel creates threads and the app passes `threadId` to `submit`, so no native polyfill is needed.
 - **Keep-alive events.** A reverse proxy may close a server-sent-events response that stays quiet too long, so the chat API sends a small event about every 15 seconds during long tool calls.
 - **History and rejoining from Carrel.** A custom transport streams runs but doesn't load past messages. Carrel serves the thread list, the history and the state of a run still in progress, so the app can show it after coming back from the background.
 
+## The built-in librarian
+
+The first version is built (stage 4, December 2026), on the web and Android. It is off until the owner adds an OpenRouter key and turns it on in Settings → Librarian.
+
+- **Service.** `apps/agent` holds the deep agent and a small HTTP service. It ships in the server image and runs as the role `agent` (the `agent` service in the Compose file); the role `all` starts it in the same process. It has no access to the library's files and keeps no keys: the server sends the provider key and a token with each run. Both sides derive the key they talk with from `SESSION_SECRET`.
+- **State.** The agent's checkpoints and memory live in Carrel's Postgres, in the schema `agent`. What the apps show (`chats`, `chat_messages`) is Carrel's own data in the main schema.
+- **Runs.** The server starts a run and stores the reply as it arrives, so it goes on when the app is closed. One run at a time in a chat, 15 minutes at most, and it can be stopped. After a restart, a reply that was being written is marked stopped and can be asked for again.
+- **Acting as the user.** Each run gets its own MCP token, kept only in the server's memory and dropped when the run ends. It never appears under Connections. What the librarian adds records its provenance with its name and model.
+- **What it can do.** Everything the MCP server offers, except what needs files or a computer: the skills with scripts (narration, transcription, read-along) wait for the sandbox. Flashcards, notes and shelves are added right away. Changing a book's details, an edition or existing notes, taking books off a shelf and backing up show a card first: **Go ahead** or **Don't**.
+- **Spoilers.** In a book chat the server itself cuts what the reading tools return at the furthest place read or listened to, so it doesn't depend on the model behaving. The librarian asks before it looks further, and then says so in the call (`past_place`). On by default, except for books whose tags say non-fiction; the owner can switch it per book from the chat's header.
+- **Citations.** Every passage a tool returns carries a code. The model cites with a link such as `[Chapter 3, paragraph 12](cite:1a2b3c4d-7-12)`; the server turns the code into a place in the ebook, or a time in the audiobook, and finds the quoted words to underline. Opening a citation or a search hit doesn't move the reading place until you've read on for about a hundredth of the book.
+- **Memory.** One text per user that the agent keeps up to date. Settings → Librarian → Memory shows and clears it.
+- **Models.** Any OpenRouter model that can call tools. The default is `anthropic/claude-sonnet-5.6`; Haiku 5.5 (cheaper) and Opus 5.6 (more careful) are suggested, and the picker shows each price. What a chat costs comes from OpenRouter's own usage figures and is shown for the month in Settings. The key's credit limit at OpenRouter is the backstop.
+
+Not built yet: [the sandbox](https://github.com/oddrationale/carrel/issues/66) and [egress proxy](https://github.com/oddrationale/carrel/issues/67), [buttons that open a prepared chat](https://github.com/oddrationale/carrel/issues/72), [voice](https://github.com/oddrationale/carrel/issues/82), keys for other services and a separate model for subagents ([#36](https://github.com/oddrationale/carrel/issues/36)).
+
 ## MCP server
 
-Carrel serves an MCP server at `/mcp` (Streamable HTTP) on the same domain as the apps. It is how agents use the library: outside agents now, the built-in librarian later.
+Carrel serves an MCP server at `/mcp` (Streamable HTTP) on the same domain as the apps. It is how agents use the library, outside agents and the built-in librarian alike.
 
 - **SDK and protocol.** The official TypeScript SDK v2 (`@modelcontextprotocol/server`, `createMcpHandler`) mounted in Hono. One URL serves clients on the 2025 protocol versions (with the `initialize` handshake) and on 2026-07-28 (stateless, `server/discover`).
 - **Sign-in.** Access tokens the owner creates in Settings → Connections (web and Android), each named, read or read and write, with its last use, and revocable. The page also lists what agents changed in the last 90 days. Claude Code and Codex send one as a bearer token. Claude (claude.ai, desktop and phone) and ChatGPT sign in with OAuth instead: they send the owner to an approval page that shows who is asking, which account it gets and where the browser goes next, with a choice of read or read and write. The connection is then listed and disconnected in the same place. See [Technical design → OAuth](Technical-design#oauth-for-mcp-clients).
@@ -152,9 +170,9 @@ Each stage ends with something the owner can use. Issue numbers link to GitHub.
 1. **Library model** ([#56](https://github.com/oddrationale/carrel/issues/56)). Built: editions with provenance, chapter audio, choosing editions, removing editions, derived content with versions, read-along and transcripts as library data, uploads. Still open: EPUB 3 media overlays ([#31](https://github.com/oddrationale/carrel/issues/31)) and meaning search ([#34](https://github.com/oddrationale/carrel/issues/34)).
 2. **MCP server and the first skills** ([#84](https://github.com/oddrationale/carrel/issues/84)). Built: access tokens and Settings → Connections ([#85](https://github.com/oddrationale/carrel/issues/85)); the MCP server ([#23](https://github.com/oddrationale/carrel/issues/23)) with read tools, then write tools ([#65](https://github.com/oddrationale/carrel/issues/65), [#35](https://github.com/oddrationale/carrel/issues/35)) and file tools ([#69](https://github.com/oddrationale/carrel/issues/69)); tasks ([#86](https://github.com/oddrationale/carrel/issues/86)); skills served over MCP with the download fallback ([#87](https://github.com/oddrationale/carrel/issues/87)); removing the built-in narration job ([#73](https://github.com/oddrationale/carrel/issues/73)); the flashcards ([#33](https://github.com/oddrationale/carrel/issues/33)) and summaries and chapter notes ([#78](https://github.com/oddrationale/carrel/issues/78)) skills. *Gate:* from both Claude Code and Codex, make flashcards and chapter notes for a book, and see them in the apps. Passed on 2026-12-21 with Claude Code 2.1.348 and Codex 0.178.0 against a test library, on the web and Android.
 3. **Audio skills over MCP.** Built: the transcription, read-along and narration skills, and the work files their scripts use. Next: the spending dashboard. Transcription ([#29](https://github.com/oddrationale/carrel/issues/29)), read-along sync ([#30](https://github.com/oddrationale/carrel/issues/30)) and narration ([#70](https://github.com/oddrationale/carrel/issues/70)) as skills with scripts, and the spending dashboard ([#74](https://github.com/oddrationale/carrel/issues/74)). Meaning search ([#34](https://github.com/oddrationale/carrel/issues/34)) can run alongside. *Gate:* an audiobook narrated and synced entirely through Claude Code, and read-along working on books owned in both forms.
-4. **The built-in librarian** ([#28](https://github.com/oddrationale/carrel/issues/28)). The agent service on the same MCP server and skills ([#62](https://github.com/oddrationale/carrel/issues/62)), the chat API ([#63](https://github.com/oddrationale/carrel/issues/63)) and chat ([#32](https://github.com/oddrationale/carrel/issues/32)), memory ([#68](https://github.com/oddrationale/carrel/issues/68)), model settings ([#36](https://github.com/oddrationale/carrel/issues/36)), the sandbox and egress proxy ([#66](https://github.com/oddrationale/carrel/issues/66), [#67](https://github.com/oddrationale/carrel/issues/67)), AI buttons ([#72](https://github.com/oddrationale/carrel/issues/72)), then voice ([#82](https://github.com/oddrationale/carrel/issues/82), [#83](https://github.com/oddrationale/carrel/issues/83)) and the managed profile ([#75](https://github.com/oddrationale/carrel/issues/75)). The AI setting and the provider key come back to the app here, for the built-in librarian.
+4. **The built-in librarian** ([#28](https://github.com/oddrationale/carrel/issues/28)). [Built](#the-built-in-librarian): the agent service on the same MCP server and skills ([#62](https://github.com/oddrationale/carrel/issues/62)), the chat API ([#63](https://github.com/oddrationale/carrel/issues/63)) and chat ([#32](https://github.com/oddrationale/carrel/issues/32)), memory ([#68](https://github.com/oddrationale/carrel/issues/68)), and the key and model settings (part of [#36](https://github.com/oddrationale/carrel/issues/36)). Next: the sandbox and egress proxy ([#66](https://github.com/oddrationale/carrel/issues/66), [#67](https://github.com/oddrationale/carrel/issues/67)), AI buttons ([#72](https://github.com/oddrationale/carrel/issues/72)), then voice ([#82](https://github.com/oddrationale/carrel/issues/82), [#83](https://github.com/oddrationale/carrel/issues/83)) and the managed profile ([#75](https://github.com/oddrationale/carrel/issues/75)). The AI setting and the provider key come back to the app here, for the built-in librarian.
 
-**Settings until stage 4.** With the narration job gone, the app makes no AI calls, so Settings → Librarian has given way to **Agents → Connections** (the MCP address, access tokens, how to connect Claude Code or Codex, the skills download) and, in stage 3, **Spending**. The old AI settings, voice and narration endpoints keep answering for installed Android apps ([API changes](API-changes#narration-and-read-along)).
+**Settings.** Settings has **Librarian** (the switch, the key, the model, the name, the memory) and **Agents → Connections** (the MCP address, access tokens, how to connect an outside agent, the skills download). The settings, voice and narration endpoints of the old narration job keep answering for installed Android apps ([API changes](API-changes#narration-and-read-along)).
 
 ## Library model
 
@@ -193,7 +211,7 @@ Skills hold the workflows and their rules, and can bundle scripts. They live in 
 ## What changes
 
 - The narration job and its screens (Make an audiobook, the cost approval sheet, the job card) were removed in stage 2. Existing narrated editions and their read-along keep working. The voice, estimate and spending APIs keep answering for older Android apps (API changes are additive) but no longer start anything.
-- The built-in librarian (top-bar sparkle and **Ask Carrel** button) comes in stage 4, as an agent on the MCP server.
+- The built-in librarian (top-bar sparkle and **Ask Carrel** button) is an agent on the MCP server.
 - Two rules change: "heavy jobs start only after you approve a cost ceiling" becomes "the agent asks before paid work", and spending becomes an information-only dashboard with no monthly limit or ceiling enforced. [Product overview](Product-overview#principles) and the repo's `AGENTS.md` are updated as these land.
 - The MCP endpoint is no longer a side surface: it is how every agent, outside or built in, uses Carrel.
 

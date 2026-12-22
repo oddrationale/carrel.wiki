@@ -8,7 +8,7 @@ Carrel is a self-hosted home for every book you own, in text or audio. It works 
 
 It treats a book as one thing, whatever form it comes in. When you own the ebook and the audiobook of the same title, Carrel knows they belong together. You can switch between reading and listening without losing your place, or follow the text while the narration plays.
 
-> **Planned change:** AI is moving out of the app into agents that use the library as a tool through Carrel's MCP server: first outside agents such as Claude Code and Codex, then a built-in librarian with its own memory and sandbox. The built-in narration job was removed in the meantime, so Carrel itself makes no AI calls today. See [AI agent](AI-agent).
+> **How AI works in Carrel:** agents use the library as a tool through Carrel's MCP server: outside agents such as Claude and Claude Code, or the built-in librarian, which is off until you add your own key and turn it on. The library app itself does no AI work. See [AI agent](AI-agent).
 
 AI is built in, in three ways:
 
@@ -30,9 +30,10 @@ The first build (December 2026) covers:
 - Study: hand-made flashcards reviewed with FSRS.
 - Read-along on the web and Android, for audiobooks that have sync data.
 - Several ebooks and audiobooks per book, chapter audio, summaries and notes with versions, a trash and scheduled backups.
-- An MCP server for outside agents such as Claude Code and Codex, with access tokens, a list of what agents changed, and skills for flashcards and chapter notes.
+- An MCP server for outside agents such as Claude Code and Codex, with access tokens, a list of what agents changed, and skills for flashcards, chapter notes, narration, transcription and read-along sync.
+- The librarian, on the web and Android: questions about a book or the library with cited answers, no spoilers past your place, flashcards, notes, a memory, and any OpenRouter model with your own key. Off until you turn it on.
 
-An earlier build could also narrate audiobooks itself; that was removed and comes back as a skill for agents.
+An earlier build narrated audiobooks itself; that is now a skill for outside agents.
 
 The rest of this page is the full design. Features not built yet are tracked as [GitHub issues](https://github.com/oddrationale/carrel/issues). See the [First build plan](First-build-plan) and [Narration and read-along](Narration-and-read-along) for exactly what was built.
 
@@ -380,7 +381,7 @@ Scheduling uses FSRS, aiming for 90% recall by default and tuning itself to your
 
 ## AI librarian
 
-> **Before the MCP-first plan.** This section describes the original design, where Carrel did the AI work itself behind cost ceilings and a monthly limit. Those rules no longer apply, and none of it is in the apps today; the current design is on [AI agent](AI-agent).
+> Built in December 2026 for the most part; how it works is on [AI agent](AI-agent#the-built-in-librarian). Not built yet: asking from a selected passage or the player, highlights, voice, saving an answer as a note with one tap, and starting conversions. There is no monthly limit: the key's own credit limit caps the cost.
 
 The librarian is an assistant inside the app that knows your library and where you are in it. It answers from the books themselves and cites the passages it used, each a link back to the text or audio.
 

@@ -17,7 +17,7 @@ The code is at [github.com/oddrationale/carrel](https://github.com/oddrationale/
 ## Engineering
 
 - [Technical design](Technical-design): architecture, stack, data model, AI layer, sync and deployment design.
-- [AI agent](AI-agent): the AI design and plan: agents use the library through Carrel's MCP server, outside agents (Claude Code, Codex) first, then a built-in librarian.
+- [AI agent](AI-agent): the AI design and plan: agents use the library through Carrel's MCP server, outside agents (Claude, ChatGPT, Claude Code, Codex) and the built-in librarian.
 - [Development](Development): set up the toolchain with mise, run Carrel locally, test, and build the APK.
 - [First build plan](First-build-plan): the historical spec for the first build, with its scope and API contract.
 - [Narration and read-along](Narration-and-read-along): how read-along works, and the record of the narration job Carrel used to have.

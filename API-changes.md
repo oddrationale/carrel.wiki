@@ -51,6 +51,26 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
 `GET /.well-known/oauth-protected-resource[/mcp]`, `GET /.well-known/oauth-authorization-server`,
 `GET /oauth/authorize` and `POST /oauth/token`.
 
+### The librarian and its chats
+
+They need a signed-in user (not an access token). While the librarian is off, starting a reply answers 400 `librarian_off`.
+
+| Method & path | Returns | Why |
+|---|---|---|
+| PUT `/librarian/key` | `LibrarianSettings` | Save the OpenRouter key (`{ key }`), checked with OpenRouter first and stored encrypted. |
+| DELETE `/librarian/key` | `LibrarianSettings` | Remove it, which turns the librarian off. |
+| GET `/librarian/models` | `{ items: LibrarianModel[] }` | OpenRouter's models that can call tools, with prices per million tokens; a few have `suggested`. |
+| GET, DELETE `/librarian/memory` | `{ text }`, `{ ok }` | What the librarian remembers about the user. |
+| GET `/librarian/citations/:code?quote=` | `Citation` | Where a `cite:` link in an answer points: `href` and `phrase` for an ebook, `audioMs` for an audiobook. Repeat `quote` for the words quoted beside it. |
+| GET `/chats?q=&bookId=` | `{ items: Chat[] }` | Chats by last activity. Chats without a message aren't listed. |
+| POST `/chats` | `ChatDetail` | A new chat, about a book (`{ bookId }`) or the library. |
+| GET, PATCH, DELETE `/chats/:id` | `ChatDetail`, `Chat`, `{ ok }` | Read it (with `running` and any `approval` it waits for), rename it, delete it. |
+| POST `/chats/:id/runs` | event stream | Ask for a reply: `{ message }`, `{ retry: true }` after a failed or stopped one, or `{ approval: { id, approve: [true] } }` to answer the card. 409 `busy` while a reply is being written. |
+| GET `/chats/:id/stream` | event stream | Follow the reply being written, from any device. |
+| POST `/chats/:id/stop` | `{ ok }` | Stop it. |
+
+A reply goes on when nobody listens. The stream has the events `metadata`, `values` (the whole conversation, first and last), `messages` (more text), `custom` (the steps so far) and `error`, with a comment every 15 seconds to keep proxies from closing it. The types are in `packages/shared/src/librarian.ts`; `ChatSession` in `packages/client` does all of this for the apps.
+
 ## New optional fields
 
 - `Locator.para?: number` – paragraph index within `href` (same numbering as search passages).
@@ -87,6 +107,10 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   - `GET /search`: `transcripts=true` also returns transcript passages, which carry `Passage.audioMs?` (play from
     there). Without it, results are as before.
 
+- **The librarian**: `Settings.librarian?` is `{ available, on, keySet, keyHint?, keyFromEnv?, model, monthUsd }`; hide the
+  librarian when it is absent or `available` is false (the server runs no agent service). `PATCH /settings` takes `librarianOn` (400
+  without a key) and `librarianModel`. `BookDetail.spoilerProtection?` says whether the librarian keeps to what the
+  user has read in this book, and `PATCH /books/:id` takes `spoilerProtection` to change it.
 - `Provenance.agent?`: the agent that made something, e.g. "Claude Code". With it, AI-made means `model` **or** `agent` is set.
 
 ## Semantics worth knowing

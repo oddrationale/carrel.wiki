@@ -8,7 +8,7 @@ This page covers how Carrel is built. What it does is in the [Product overview](
 
 Carrel is a TypeScript monorepo: a Node server and background worker on Postgres, a React web app, and an Expo Android app that share an API client, a sync engine and an ebook reader. It ships as one container image plus Postgres, deployed first-class on Dokploy and reachable at a public domain behind sign-in.
 
-Outside agents use Carrel through its MCP server; Carrel itself calls no AI provider today. The planned built-in AI layer uses LangChain's open source stack: a Deep Agents librarian, LangGraph workflows for long-running jobs, and optional LangSmith tracing. Models are reached through OpenRouter by default, which covers chat, embeddings, speech-to-text and text-to-speech (including ElevenLabs) behind one key, with direct provider keys as an alternative.
+Agents use Carrel through its MCP server: outside agents such as Claude Code, and the built-in librarian, a Deep Agents service that is off until the owner turns it on. See [AI agent](AI-agent). LangSmith tracing and LangGraph workflows for long jobs are in the design below, not in the code.
 
 ## Architecture
 
@@ -147,7 +147,7 @@ Postgres is the only stateful service. It holds the catalog, user data, search i
 | Sync | alignments, alignment_spans | Sentence (or spoken phrase) ↔ audio time ranges, the covered text ranges, and a coverage score |
 | Reading | progress, reading_sessions, bookmarks, highlights, notes | Positions stored as a shared locator, one progress row per edition (see below) |
 | Study | decks, cards, card_reviews | Reviews are append-only; the schedule is recomputed from them (see Review scheduling) |
-| AI | conversations, messages, ai_usage, cost_estimates | Usage per job and month, summed into one spending total; cost_estimates holds each approved ceiling. The librarian's name is a setting |
+| AI | chats, chat_messages (built); ai_usage, cost_estimates | Usage per job and month, summed into one spending total; cost_estimates holds each approved ceiling. The librarian's name is a setting |
 | System | jobs, job_events, users, sessions, api_tokens, oauth_clients, devices, change_log, settings | change_log drives offline sync |
 
 **In the first build:** the schema is in `apps/server/src/db/schema.ts` (Drizzle; migrations in `apps/server/drizzle`). Only the tables the built features need exist, and `text_segments` holds one row per paragraph rather than per sentence.
@@ -247,7 +247,7 @@ Sources are watched for file changes, rescanned on a schedule as a fallback, and
 
 ## AI layer
 
-> **Replaced.** AI work is done by agents that use Carrel as a tool; see [AI agent](AI-agent). This section is the original plan, kept for reference. None of it is in the code: the narration job, the only part that was built, was removed in December 2026.
+> **Replaced.** AI work is done by agents that use Carrel as a tool, including the [built-in librarian](AI-agent#the-built-in-librarian). This section is the original plan, kept for reference; where they differ, AI agent describes what is built. As for the rest: the narration job, the only part that was built, was removed in December 2026.
 
 All AI goes through one internal package (`packages/ai`) built on LangChain.js. It owns model selection, cost estimates, usage tracking and tracing, so no other code calls a model provider directly.
 
