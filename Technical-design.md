@@ -276,7 +276,7 @@ Starting defaults, all through OpenRouter. They are a reasonable first pick, not
 | Card checks, metadata cleanup, small tasks | `anthropic/claude-haiku-5.5` | — |
 | PDF to EPUB structure | `anthropic/claude-sonnet-5.5` | `claude-opus-5.5` for difficult layouts |
 | Embeddings | `mongodb/voyage-4` | `voyage-4-large` or `openai/text-embedding-3-large` |
-| Transcription | `elevenlabs/scribe-v2` | `openai/whisper-large-v3-turbo` (much cheaper) |
+| Transcription (the agent's own key) | `elevenlabs/scribe-v3` | `cohere/transcribe-2` or `nvidia/nemotron-3.5-transcribe` (cheaper), or another service the owner prefers |
 | Narration | `elevenlabs/eleven-v4-turbo` | `eleven-v4` or `eleven-v3` (higher quality, twice the price) |
 
 Changing the embedding model means re-embedding the library, so it is the one default to settle early. Read-along needs word timestamps from transcription and narration; the spikes confirm each default returns them through OpenRouter.
@@ -461,12 +461,16 @@ The first build's import rules are in the [First build plan](First-build-plan#im
 
 ### Transcription (paid)
 
+> Built as a skill that an agent runs, not as a worker job: see [AI agent → Skills](AI-agent#skills). Word times are kept in the transcript itself (`wordsMs`), not in a `transcript_words` table, and the saved answers in the skill's work folder are the checkpoints.
+
 1. Split the audiobook into chunks with ffmpeg (mono, compressed, under the provider's size limit, cut at silences near chapter boundaries).
 2. Send each chunk to the chosen speech-to-text model with word timestamps and the book's names as key terms.
 3. Offset each chunk's word times and store them in `transcript_words`.
 4. Checkpoint after every chunk; a restart resumes where it stopped.
 
 ### Read-along alignment (paid only for transcription)
+
+> Also built as a skill ([AI agent → Skills](AI-agent#skills)). It matches the whole book at once rather than chapter by chapter, and splits long sentences at punctuation into phrases. The EPUB 3 export isn't built ([#31](https://github.com/oddrationale/carrel/issues/31)).
 
 Alignment itself is local computation; its only cost is the transcript.
 
