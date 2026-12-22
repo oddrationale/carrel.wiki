@@ -539,10 +539,10 @@ Since December 2026 the endpoint is also how agents do AI work for the library: 
 Requirements:
 
 - **Not behind the AI setting.** The endpoint makes no AI calls itself; whatever the agent spends is its own, and is recorded on what it adds.
-- **Read-only by default.** Write access (flashcards, shelves, summaries and notes, new files) is a separate permission: a read-and-write access token, or later an OAuth grant per connection.
+- **Writing is a separate permission.** The owner chooses read, or read and write (flashcards, shelves, summaries and notes, new files), for each access token and each connected app.
 - **Citations.** Every passage returned carries the book, position and a link that opens the app at that spot.
 - **Sensible limits.** Claude gets passages and chapters, not whole books in one call.
-- **Per-connection control.** The owner sees each access token, which client last used it and when, and what agents changed in the last 90 days, and can revoke it.
+- **Per-connection control.** The owner sees each connected app and access token, which client last used it and when, and what agents changed in the last 90 days, and can revoke it.
 - **Works away from home**, under the same access rules as the apps.
 
 ### Other integrations
@@ -565,8 +565,8 @@ Carrel is single-owner first, with optional family accounts later. Everything pe
 ### Accounts
 
 - An owner account with full control.
-- Optional additional users later, each with their own progress, annotations, flashcards and librarian chats, sharing the same book files.
-- Per-user library visibility (for example, a child sees only some shelves).
+- Optional additional users later ([#41](https://github.com/oddrationale/carrel/issues/41)), each with their own progress, annotations, flashcards and librarian chats.
+- Each person has a personal library, and there can be shared libraries with members. A child, for example, is a member of the children's library.
 - Sign-in that is easy on mobile and stays signed in; device list with remote sign-out.
 
 ### AI and privacy

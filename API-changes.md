@@ -35,14 +35,20 @@ All paths are under `/api/v1`.
 | POST `/derived/:id/versions` | `DerivedItemDetail` | Make it again: a new version; older ones are kept until removed. |
 | PATCH `/derived/:id` | `DerivedItemDetail` | Rename, or change `reaches`. |
 | DELETE `/derived/:id` | `{ ok }` | Remove the item and every version. |
-| GET `/connections` | `ConnectionsResponse` | The MCP address (`mcpUrl`), the skills this server offers and where to download them. |
-| GET `/access-tokens` | `{ items: AccessToken[] }` | Access tokens for agents and scripts: `{ id, name, scope: read\|write, hint, createdAt, lastUsedAt?, lastClient? }`. `hint` is the last four characters. |
+| GET `/connections` | `ConnectionsResponse` | The MCP address (`mcpUrl`), the skills this server offers and where to download them. `signIn` says whether apps can sign in with OAuth (needs an https address). |
+| GET `/access-tokens` | `{ items: AccessToken[] }` | Access tokens for agents and scripts: `{ id, name, scope: read\|write, hint, createdAt, lastUsedAt?, lastClient? }`. `hint` is the last four characters. Also lists apps that signed in with OAuth: `kind` is `app` (else `token`) and `hint` is empty. |
 | POST `/access-tokens` | `{ item, token }` (201) | Make a token (`{ name, scope }`). The token (`crl_…`) is only ever returned here; the server keeps a hash. 409 `too_many` past 50. |
-| DELETE `/access-tokens/:id` | `{ ok }` | Revoke a token. It and every file link made with it stop working at once. |
+| DELETE `/access-tokens/:id` | `{ ok }` | Revoke a token or disconnect an app. It and every file link made with it stop working at once. |
+| GET `/oauth/request?request=` | `{ app?: { name, host, returnHost, local }, scopes, redirectTo? }` | For the approval page: which app is asking to connect and what it can be given (the first scope is suggested). `request` is the value `/oauth/authorize` passed to `/connect`. With `redirectTo`, send the browser there instead. Needs a session, not an access token. |
+| POST `/oauth/request` | `{ redirectTo }` | The answer: `{ request, approve, scope? }`. Send the browser to `redirectTo`. |
 | GET `/access-tokens/activity` | `{ items: TokenActivityItem[] }` | What agents changed, newest first (kept for 90 days): `{ id, tokenName, client?, tool, summary, bookId?, bookTitle?, createdAt }`. |
 | GET `/skills.zip` | file | The skill folders, for agents that load skills from disk. |
 | POST `/mcp` | MCP | Not under `/api/v1`. The MCP server; needs an access token. See [MCP server](AI-agent#mcp-server). |
 | DELETE `/derived/:id/versions/:version` | `DerivedItemDetail` | Remove one version. 409 `only_version` for the last one. |
+
+Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → OAuth](Technical-design#oauth-for-mcp-clients)):
+`GET /.well-known/oauth-protected-resource[/mcp]`, `GET /.well-known/oauth-authorization-server`,
+`GET /oauth/authorize` and `POST /oauth/token`.
 
 ## New optional fields
 

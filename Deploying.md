@@ -107,7 +107,7 @@ docker compose exec server sh scripts/fetch-samples.sh /data/sources
 
 ## Connecting an AI agent (optional)
 
-Carrel calls no AI provider and needs no AI key. To use your library from an agent such as Claude Code or Codex, open **Settings → Connections**, make an access token and run the command it shows. The agent reaches Carrel at `<PUBLIC_URL>/mcp`, so the reverse proxy must pass that path on like any other, including the `Authorization` header. See [AI agent → MCP server](AI-agent#mcp-server).
+Carrel calls no AI provider and needs no AI key. To use your library from Claude or ChatGPT, or from an agent on your computer such as Claude Code or Codex, open **Settings → Connections** and follow the steps there. Claude and ChatGPT sign in on a page of your server, which needs `PUBLIC_URL` to be the `https` address people use. Agents reach Carrel at `<PUBLIC_URL>/mcp`, so the reverse proxy must pass on that path, `/oauth/` and `/.well-known/` like any other, including the `Authorization` header. When you connect an app, the server reads its maker's published details from `claude.ai` or `chatgpt.com`. See [AI agent → MCP server](AI-agent#mcp-server).
 
 `OPENROUTER_API_KEY` and the other `OPENROUTER_*` variables from earlier versions do nothing now; remove them. A key saved in Settings by an earlier version is unused too, and Settings → Connections offers to remove it. Upgrading cancels a narration that is still running.
 

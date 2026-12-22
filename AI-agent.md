@@ -117,7 +117,7 @@ What the spike showed the chat needs:
 Carrel serves an MCP server at `/mcp` (Streamable HTTP) on the same domain as the apps. It is how agents use the library: outside agents now, the built-in librarian later.
 
 - **SDK and protocol.** The official TypeScript SDK v2 (`@modelcontextprotocol/server`, `createMcpHandler`) mounted in Hono. One URL serves clients on the 2025 protocol versions (with the `initialize` handshake) and on 2026-07-28 (stateless, `server/discover`).
-- **Sign-in.** Access tokens the owner creates in Settings → Connections (web and Android), each named, read or read and write, with its last use, and revocable. The page also lists what agents changed in the last 90 days. Claude Code and Codex send one as a bearer token. OAuth for connectors such as claude.ai and ChatGPT follows ([#24](https://github.com/oddrationale/carrel/issues/24)).
+- **Sign-in.** Access tokens the owner creates in Settings → Connections (web and Android), each named, read or read and write, with its last use, and revocable. The page also lists what agents changed in the last 90 days. Claude Code and Codex send one as a bearer token. Claude (claude.ai, desktop and phone) and ChatGPT sign in with OAuth instead: they send the owner to an approval page that shows who is asking, which account it gets and where the browser goes next, with a choice of read or read and write. The connection is then listed and disconnected in the same place. See [Technical design → OAuth](Technical-design#oauth-for-mcp-clients).
 - **Not behind the AI setting.** The server makes no AI calls, so it works with AI off. What an outside agent spends on its model or on text to speech is its own; skills record it in provenance so the spending dashboard can show it.
 - **Tools.** Read: search (catalog, full text, transcripts, later meaning search), a book with its editions, places and how far you are, chapter and passage text with citations (never a whole book in one call), transcripts, summaries and notes, decks and cards. Write (read-and-write tokens): flashcards, shelves, summaries and notes with versions, edition settings, and adding files. Removing books or editions isn't offered. The list is under [Tools](#tools).
 - **Files go around the tool calls.** A tool returns a short-lived download link (an EPUB, an audiobook's tracks) or an upload link. The agent transfers the file with its own HTTP client, then calls a tool such as "add edition", "add chapter audio", "add read-along" or "add transcript" with the upload id (the two-step upload from [#58](https://github.com/oddrationale/carrel/issues/58)).
@@ -132,7 +132,9 @@ Client support in December 2026:
 |---|---|---|---|---|
 | Claude Code | Yes (falls back to the older handshake) | Yes (2.1.304+); a task runs in the background and shows in `/tasks` | Yes (generally available in 2.1.353) | Header with a bearer token |
 | Codex CLI | Behind the `mcp_2026_07_28` feature flag | In the next release (0.180, alpha now), with the flag | No: install the skills folder instead | `--bearer-token-env-var` |
-| claude.ai, VS Code Copilot | – | claude.ai: yes | Yes | OAuth ([#24](https://github.com/oddrationale/carrel/issues/24)) |
+| claude.ai (and Claude's desktop and phone apps) | – | Yes | Yes | OAuth (it can also send a fixed token) |
+| ChatGPT | – | – | – | OAuth, where the plan offers custom MCP servers |
+| VS Code Copilot | – | – | Yes | Header with a bearer token; its OAuth client isn't on Carrel's list yet |
 
 ### Tools
 

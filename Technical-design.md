@@ -59,7 +59,7 @@ Everything is TypeScript except the native audio layer and the command-line medi
 | AI observability | LangSmith, optional | Tracing and evals; off unless a key is set |
 | Model access | OpenRouter by default; direct provider keys optional | One key for chat, embeddings, speech-to-text and text-to-speech |
 | MCP | Official MCP TypeScript SDK | Same tools as the API |
-| Auth | Better Auth (candidate) | Passwords, passkeys, API keys, OAuth for MCP clients |
+| Auth | Built in: password sessions, access tokens, a small OAuth server for MCP clients | Better Auth is worth another look with passkeys and family accounts, since it brings its own user tables |
 | Web app | React, Vite, TanStack Router and Query | Plain single-page app served by the server |
 | Mobile app | Expo (React Native), Expo Router | Android first; iOS later from the same code |
 | Styling | Tailwind CSS v4 (web), NativeWind (mobile) | Same class names and theme on both apps |
@@ -328,12 +328,12 @@ The full design is on [AI agent → MCP server](AI-agent#mcp-server): since Dece
 
 - Served at `/mcp` over Streamable HTTP with the official MCP TypeScript SDK v2, for clients on the 2025 protocol versions and on 2026-07-28.
 - Not behind the AI setting: it makes no AI calls itself. Agents pay for their own model and provider calls.
-- Tools call the same service layer as the REST routes. Read tools work with any access token; write tools need a read-and-write token (later, an OAuth grant).
+- Tools call the same service layer as the REST routes. Read tools work with any access token; write tools need a read-and-write token or OAuth connection.
 - Passage tools return text with a citation (book and chapter) and a link that opens the app at that spot. Passages and chapters, never a whole book in one call.
 - Files move through short-lived download and upload links, not through tool calls.
 - Long server work runs as MCP tasks (the Tasks extension) backed by Carrel jobs; Carrel's skills are served with the Skills extension.
 - Access tokens are stored as SHA-256 hashes, limited to 600 calls a minute each, and every change made with one is logged for 90 days (`access_tokens`, `token_activity`).
-- Reachable from Claude Code, Codex and, with OAuth, claude.ai, because Carrel runs at a public domain (see Deployment).
+- Reachable from Claude Code, Codex and, with OAuth, claude.ai and ChatGPT, because Carrel runs at a public domain (see Deployment).
 
 ### Sign-in
 
@@ -342,14 +342,24 @@ The full design is on [AI agent → MCP server](AI-agent#mcp-server): since Dece
 | Owner in the web app | Password plus optional passkey; sessions in secure cookies |
 | Owner in the Android app | Same sign-in in an in-app browser; the app receives a long-lived device token, revocable from the devices list |
 | Scripts and agents such as Claude Code and Codex | Access tokens, scoped read or read and write, created in Settings → Connections (built first, for MCP) |
-| Claude.ai and other remote MCP clients | OAuth 2.1 with dynamic client registration, as the MCP authorization spec requires; the owner approves each client and its scopes on a consent screen |
+| Claude and ChatGPT | OAuth 2.1; the owner approves each connection and chooses read or read and write |
 
-Better Auth is the candidate library because it covers passwords, passkeys, API keys and acting as an OAuth provider in one MIT-licensed package; the spike confirms its MCP OAuth support against Claude.ai's connector flow.
+### OAuth for MCP clients
+
+Built in December 2026 as a small layer over access tokens (`services/oauth.ts`, `services/oauth-clients.ts`, `api/oauth-routes.ts`), not with Better Auth, which would have replaced the user and session tables. The OAuth code is only handed a user id, so how people sign in can change without touching it.
+
+- **Discovery.** A 401 from `/mcp` points to `/.well-known/oauth-protected-resource/mcp`, which points to `/.well-known/oauth-authorization-server`. Only offered on an `https` address (or localhost).
+- **Which apps.** Client ID Metadata Documents only: an app is the https address of a document its maker publishes. Carrel reads those from `claude.ai` and `chatgpt.com` and nowhere else, so there is no registration endpoint and no way to make the server fetch another address. If the maker's site turns the server away, a built-in copy of the known documents is used. Supporting another agent means adding its host.
+- **Approval.** `/oauth/authorize` passes the request to the web app's `/connect` page as one opaque value (the web router would otherwise re-read `state`). The server checks everything again when the owner answers. Return addresses must match the app's document exactly, except the port for a program on the user's own computer. PKCE with S256 is required, and answers carry `iss` (RFC 9207).
+- **Tokens.** A code works once, for five minutes. Access tokens last an hour and work on `/mcp` only, not the REST API. Refresh tokens change with every use and expire after 90 days without one. Using a code twice, or an old refresh token more than 30 seconds after it was replaced, ends the connection. Everything is stored as hashes (`oauth_codes`, `oauth_tokens`).
+- **A connection is an `access_tokens` row** with a `client_id`, so listing, revoking, file links, rate limits and recent changes work as they do for tokens.
+- **Ready for family accounts** ([#41](https://github.com/oddrationale/carrel/issues/41)). A token says whose connection it is, and what it may do is read from the database on every request. The approval page shows the signed-in account and can switch it. Scopes stay `read` and `write`.
 
 ### Hardening for a public endpoint
 
 - Rate limits on sign-in, OAuth and MCP routes.
-- No public pages besides sign-in and the OAuth consent screen.
+- No public pages besides sign-in; the OAuth approval page needs a signed-in person.
+- Scripts only run from the server's own files (a Content-Security-Policy on every answer). Books are other people's HTML shown in frames on the same origin, so without it a script inside an EPUB could act as the owner, including approving an agent. Interactive EPUBs that need their own scripts don't run them.
 - Security headers and strict CORS (web app origin only; MCP and API use tokens, not cookies).
 - An audit log of API, MCP and OAuth activity, shown in settings.
 
@@ -616,7 +626,7 @@ Five choices rest on assumptions that a short spike should confirm before the wo
 |---|---|---|---|---|
 | Android Auto audio | Does react-native-audio-browser play downloaded files, seek fast in a 15-hour M4B, and show chapters and shelves in Android Auto? | All three work on a real phone and car (or the Desktop Head Unit emulator) | Kotlin Expo module on Media3 | Phase 2 |
 | Reader engine | foliate-js or Readium for highlights, CFIs, media overlays and phone pagination? | One handles a 1,000-page EPUB smoothly in a phone WebView | Use the other; pdf.js reflow for PDFs either way | Phase 1 (done: foliate-js) |
-| MCP sign-in | Does Better Auth's OAuth provider work with Claude.ai's custom connector flow? | Claude.ai connects, lists tools, and a revoked client loses access | Hand-written OAuth endpoints with a standard library | Phase 2 |
+| MCP sign-in | Does Better Auth's OAuth provider work with Claude.ai's custom connector flow? | Claude.ai connects, lists tools, and a revoked client loses access | Hand-written OAuth endpoints with a standard library | Phase 2 (done: hand-written, see [OAuth](#oauth-for-mcp-clients)) |
 | Transcription and alignment | Do OpenRouter speech-to-text word timestamps align well enough for sentence-level read-along? | Over 95% of sentences matched on two of the linked books | Use a provider directly, or add a local alignment refinement step | Phase 3 |
 | Postgres search | Is Postgres full-text plus pgvector good enough for full-text and meaning search across the library? | Relevant passages in the top 5 for a set of test queries | Add a dedicated search engine behind the search service | Phase 2 |
 
