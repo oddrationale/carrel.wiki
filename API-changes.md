@@ -19,6 +19,7 @@ All paths are under `/api/v1`.
 | GET `/backups` | `BackupsResponse` | The 50 newest database backups, the schedule (`schedule`, a cron or null when off), whether off-server copies are set up (`offsite`), and the retention (`keepDaily`, `keepWeekly`). |
 | POST `/backups` | `Backup` | "Back up now". Queues a backup for the worker, or returns the one already waiting or running. |
 | GET `/backups/:id/download` | file | The backup (`pg_dump` custom format). Cookie or bearer auth only (no `?t=`). 404 once pruned. |
+| GET `/storage` | `StorageStatus` `{ kind, disk, bucket }` | Where the book files are. `kind` is `bucket` when a [storage bucket](Deploying#keeping-books-in-a-bucket) is set up, else `disk`. `disk` has `files`, `bytes`, `freeBytes?` and `totalBytes?` (with a bucket, its files are the ones waiting to move); `bucket` has `files` and `bytes`. |
 | POST `/uploads?name=` | `Upload` `{ id, name, sizeBytes, sha256 }` (201) | Library model. The raw file is the request body (any content type). Use the id in the JSON calls below within a day; unused uploads are deleted. 413 `too_large` over `UPLOAD_MAX_MB`, 400 `upload_failed` for an empty or interrupted upload. |
 | POST `/books/:id/editions` | `Edition` (201) | Add an edition from uploads (`CreateEditionRequest`): one ebook file or an audiobook's tracks, with `title?`, `narrators?`, `provenance?` (default `{ madeBy: 'owner' }`), `sourceEditionId?`, `preferred?`, `extent?` (default: that of `sourceEditionId`, else `full`) and `chapterAudio?` (each file is one chapter's audio that can be replaced on its own). Kind and format come from the file name. 409 `duplicate` (same file already in the book), 400 `unsupported_format` / `unreadable`. |
 | PATCH `/editions/:id` | `Edition` | Rename (`title`, `narrators`), set its `extent`, or choose it as the edition that opens for its kind (`preferred: true`; `false` lets Carrel choose again). |
@@ -114,6 +115,8 @@ A reply goes on when nobody listens. The stream has the events `metadata`, `valu
 - `Provenance.agent?`: the agent that made something, e.g. "Claude Code". With it, AI-made means `model` **or** `agent` is set.
 
 ## Semantics worth knowing
+
+- **Files in a storage bucket** come from the same `GET /files/:id`, with the same ranges and ETags; `Last-Modified` is only sent for files on disk. New errors: 502 `storage_error` (the bucket didn't answer) and 503 `storage_unavailable` (the file is in a bucket the server has no settings for).
 
 - **Access tokens** (`Authorization: Bearer crl_…`, never in a URL or cookie) reach `/mcp` and a fixed list of REST
   endpoints: reading the library, and, with a `write` token, adding and changing cards, shelves, editions, derived

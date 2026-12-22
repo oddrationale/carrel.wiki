@@ -28,7 +28,7 @@ Data lives in Docker volumes:
 | Volume | Mounted at | Holds |
 |---|---|---|
 | `carrel-db` | `/var/lib/postgresql/data` | The database |
-| `carrel-library` | `/data/library` | Carrel's own copy of every book, in readable `Author/Title [id]/` folders with a `book.json` each, and the database backups in `.carrel-backups/` |
+| `carrel-library` | `/data/library` | Carrel's own copy of every book, in readable `Author/Title [id]/` folders with a `book.json` each, and the database backups in `.carrel-backups/`. With a [storage bucket](#keeping-books-in-a-bucket), the book files themselves are in the bucket |
 | `carrel-sources` (or a host folder) | `/data/sources` | The folders Carrel watches for new books |
 
 No host port is published by default: a reverse proxy (Dokploy's Traefik, or your own) reaches the `server` container on port 3000.
@@ -51,6 +51,7 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | `BACKUP_CRON` | No | When the worker backs up the database, as a cron in `TZ`. Default `0 3 * * *` (03:00 every day); `off` turns automatic backups off. See [Backups](#backups). |
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` | No | How many daily and weekly backups to keep. Default 7 and 4. |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | No | An S3-compatible bucket for off-server copies of each backup. Also `BACKUP_S3_REGION` (default `auto`), `BACKUP_S3_PREFIX` (default `carrel/`) and `BACKUP_S3_PATH_STYLE` (default `true`). |
+| `LIBRARY_S3_ENDPOINT`, `LIBRARY_S3_BUCKET`, `LIBRARY_S3_ACCESS_KEY_ID`, `LIBRARY_S3_SECRET_ACCESS_KEY` | No | An S3-compatible bucket for the book files, instead of this server's disk. See [Keeping books in a bucket](#keeping-books-in-a-bucket). Also `LIBRARY_S3_REGION` (default `auto`), `LIBRARY_S3_PREFIX` (default `library/`) and `LIBRARY_S3_PATH_STYLE` (default `true`). |
 | `TRASH_DAYS` | No | Days a deleted book stays in the trash before it's deleted for good. Default 30; `0` keeps it until you empty the trash. |
 | `UPLOAD_MAX_MB` | No | Largest file the apps and AI agents can upload (an edition, chapter audio, a summary file), in MB. Default 4096. Unfinished uploads wait in the library volume (`.carrel-uploads`, or `UPLOAD_DIR`) and are deleted after a day. A reverse proxy in front of Carrel needs a body limit at least this large. |
 
@@ -140,9 +141,26 @@ docker compose up -d --build
 
 (In Dokploy, press Deploy.) Database migrations run when the server starts; the worker waits for them.
 
+## Keeping books in a bucket
+
+A large audiobook collection can outgrow a small server's disk. Set the four `LIBRARY_S3_*` variables and Carrel keeps the book files in an S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3, MinIO). The database, covers and summary files stay on the server.
+
+1. Create a **private** bucket, and an access key that can only read and write that bucket. It can be the bucket you use for backups: the two use different prefixes.
+2. Put the values in `.env` (or Dokploy's Environment tab), for example for Cloudflare R2: `LIBRARY_S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com`, `LIBRARY_S3_BUCKET=my-carrel-library`.
+3. Redeploy. The worker moves the books you already have, one file at a time, and new ones a few minutes after they are added. `mise run admin -- storage` shows how far it is.
+
+Good to know:
+
+- **New books land on disk first**, so leave room for the largest batch you add at once, twice if the originals sit in the sources folder on the same disk. Once a batch is imported you can empty the sources folder; Carrel keeps its own copy.
+- **Each file is checked** before the local one is deleted: the worker reads the copy back and compares its hash. A file that fails stays on disk and is tried again an hour later.
+- **Apps are unaffected.** They still get every file from your server, which passes the bytes on from the bucket. Pick a provider that doesn't charge for downloads, or includes enough.
+- **Deleting a book** for good deletes its files in the bucket within a minute or so. Don't point a second Carrel (or a test copy of the database) at the same bucket and prefix: it would delete files the first still uses.
+- **A bucket is not a backup.** Keep your originals.
+- **To go back to the disk**, stop the worker, make sure there's room, and run `docker compose run --rm --no-deps worker node apps/server/dist/index.js storage-to-disk`. When it says every file is back, remove the `LIBRARY_S3_*` variables and redeploy.
+
 ## Backups
 
-A complete backup is two things: **the database** (catalog, reading and listening places, shelves, flashcards and review history, settings) and **the library volume** (`carrel-library`: Carrel's copy of every book and each book's `book.json`). Carrel backs up the database itself. Back up the library volume with your usual tools; your sources folder holds the originals.
+A complete backup is two things: **the database** (catalog, reading and listening places, shelves, flashcards and review history, settings) and **the book files** (in the `carrel-library` volume, or in your [bucket](#keeping-books-in-a-bucket)). Carrel backs up the database itself. Back up the library volume with your usual tools, and keep your originals.
 
 ### Database backups
 
@@ -173,7 +191,7 @@ A restore replaces the whole database with the backup, in one transaction: if an
 
 In Dokploy, run steps 2–4 in a terminal on the server from the compose project's folder, or stop the three services in the UI and run step 3 there.
 
-Restoring an older backup brings back the database as it was then. Books imported later are found again by the next scan, but places and cards made since are gone. Books deleted since come back if their library folders still exist.
+Restoring an older backup brings back the database as it was then. Books imported later are found again by the next scan, but places and cards made since are gone. Books deleted since come back if their files still exist. Files that moved to a storage bucket after the backup was made are found there again within a minute of the worker starting.
 
 The backup and restore are tested in CI against a real Postgres (`apps/server/test/backups.test.ts`).
 

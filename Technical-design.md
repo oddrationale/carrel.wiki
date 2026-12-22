@@ -233,11 +233,18 @@ library/
 | Backend | Use | Notes |
 |---|---|---|
 | Local disk volume | Default | Mounted into the container; served with HTTP range requests |
-| S3-compatible (AWS S3, Cloudflare R2, Backblaze B2, MinIO) | Optional | Same folder layout as object keys; downloads use short-lived signed URLs |
+| S3-compatible (AWS S3, Cloudflare R2, Backblaze B2, MinIO) | Optional | Book files move there after they are added; the server passes downloads through |
 
-Both sit behind one storage interface (put, get with byte ranges, list, move, signedUrl), so the rest of Carrel never knows which is in use. Only the local volume is built so far.
+**As built** ([#51](https://github.com/oddrationale/carrel/issues/51), `apps/server/src/services/storage.ts`), the bucket is a second home for files that have already been added, not an alternative the importer writes to:
 
-**Sizing a small server.** A typical small VPS (2 vCPUs, 8 GB RAM, a 100 GB disk shared with the OS, Dokploy, Docker images and Postgres) leaves roughly 60–70 GB for books. Ebooks fit easily; a large audiobook collection and AI narration may not. A sensible plan: start on the local volume if the library is under about 50 GB, and move files to S3-compatible storage (Backblaze B2 or Cloudflare R2) when it grows past that. Postgres and transcode scratch space stay local either way. Backups go off the server, never onto the same disk.
+- Everything new lands on the disk volume, so importing, probing and chapter audio work the same way with or without a bucket.
+- With `LIBRARY_S3_*` set, the worker looks every minute for files on disk that are more than two minutes old and whose book has no active job. It uploads each, reads it back to compare its SHA-256, sets `files.object_key`, then deletes the local file. `object_key` null means the file is on disk at `rel_path`.
+- The key is `<prefix><Author>/<Title> - <book id>/<file id> <name>` in plain ASCII. It is readable without Carrel, and set once: renaming or merging a book doesn't copy objects around.
+- `GET /files/:id` passes the bytes through the server, ranges included. Signed URLs would save the server's bandwidth, but need the web reader to fetch across origins and every app to follow the redirect; they can be added later without changing what is stored.
+- A database trigger queues the object of every deleted `files` row in `removed_objects`, whichever way the row went (book, edition, replaced chapter audio, cascade); the worker deletes them.
+- Covers, `book.json`, summary files, uploads, work files and backups stay on disk: they are small or short-lived.
+
+**Sizing a small server.** A typical small VPS (2 vCPUs, 8 GB RAM, a 100 GB disk shared with the OS, Dokploy, Docker images and Postgres) leaves roughly 60–70 GB for books. Ebooks fit easily; a large audiobook collection and AI narration may not. A sensible plan: start on the local volume if the library is under about 50 GB, and turn on S3-compatible storage (Backblaze B2 or Cloudflare R2) when it grows past that. Postgres and transcode scratch space stay local either way. Backups go off the server, never onto the same disk.
 
 ### Import sources
 

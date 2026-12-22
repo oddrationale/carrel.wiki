@@ -187,6 +187,7 @@ mise run admin -- jobs --all       # the 50 most recent jobs
 mise run admin -- job d827e7ea     # one job (an id prefix is enough)
 mise run admin -- books thousand   # books matching a search, with their ids
 mise run admin -- book 4a2f7c31    # a book's editions, read-along pairing and active jobs
+mise run admin -- storage          # where the book files are, and free disk space
 mise run admin -- tokens           # access tokens for agents, and what they changed lately
 mise run admin -- spending         # what Carrel's own narration cost this month (history)
 mise run admin -- backups          # database backups, the schedule and off-server copies
