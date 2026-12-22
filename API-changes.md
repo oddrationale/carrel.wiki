@@ -26,8 +26,9 @@ All paths are under `/api/v1`.
 | POST `/editions/:id/segments` | `Edition` | Chapter audio: add or replace chapters (`segments: [{ upload, title?, provenance?, replace?, at? }]`). Replaced audio is kept (as `replacedFiles`) until removed. The edition's `version` goes up; read-along, transcript and listening places are moved to the new timeline. 400 `bad_index`. |
 | DELETE `/editions/:id/replaced` | `Edition` | Delete the audio that newer chapter audio replaced. |
 | PUT `/editions/:id/alignment` | `DerivedItem` | Store read-along sync for this audiobook and `ebookEditionId` (`granularity`, `coverage`, `spans`, `provenance`). A new version when the pair already has one. |
-| PUT `/editions/:id/transcript` | `DerivedItem` | Store a transcript of this audiobook (`segments: [{ startMs, endMs, text, speaker? }]`, `language?`, `provenance`). A new version when one exists. Its text becomes searchable. |
-| GET `/editions/:id/transcript` | `TranscriptResponse` | The newest transcript: `{ id, editionId, version, provenance, language?, segments }`. 404 when there is none. |
+| PUT `/editions/:id/transcript` | `DerivedItem` | Store a transcript of this audiobook (`segments: [{ startMs, endMs, text, speaker?, wordsMs? }]`, `language?`, `provenance`). `wordsMs` has one time per word of `text` (split at spaces), in milliseconds from the line's start; 400 when the counts differ. A new version when one exists. Its text becomes searchable. |
+| GET `/editions/:id/transcript` | `TranscriptResponse` | The newest transcript: `{ id, editionId, version, provenance, language?, segments }`, without `wordsMs` (those are only in the work file). 404 when there is none. |
+| GET `/editions/:id/work-file` | `EditionWorkFile` | One JSON file for skill scripts. An ebook: its paragraphs with `href` and `para`, numbered as in the reader. An audiobook: its tracks with signed links to the audio, its chapters, and the newest transcript with word times. An agent gets a link to it from `get_download_links`. |
 | GET `/books/:id/derived?kind=` | `{ items: DerivedItem[] }` | Summaries, notes, transcripts, read-along data and anything else made from the book. |
 | POST `/books/:id/derived` | `DerivedItemDetail` (201) | Add an item (`CreateDerivedRequest`: `kind`, `title`, `scope?`, `sources?`, `reaches?`, `provenance`, `format`, and `body` (inline, up to 2 MB) or `upload`). Kinds `read_along` and `transcript` go through the edition endpoints above. 400 `bad_source` for a source edition of another book. |
 | GET `/derived/:id?version=` | `DerivedItemDetail` | The item with the inline `body` of the newest version (or `version`), `shown` and `history`. |
@@ -94,7 +95,7 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   endpoints: reading the library, and, with a `write` token, adding and changing cards, shelves, editions, derived
   content, read-along and transcripts, starting a scan or a backup. Everything else (settings, tokens, sources,
   backup files, the trash, removing anything) answers 403 `forbidden`. A `read` token gets 403 for every change.
-- **File links**: `/files/:id`, `/derived/:id/content` and `POST /uploads` also accept `?k=<key>`, a signed link made by
+- **File links**: `/files/:id`, `/derived/:id/content`, `/editions/:id/work-file` and `POST /uploads` also accept `?k=<key>`, a signed link made by
   an MCP tool. It works for an hour, for that one file (an upload link takes any number of files), and stops when its
   token is revoked.
 
