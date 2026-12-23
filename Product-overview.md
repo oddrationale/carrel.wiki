@@ -560,7 +560,7 @@ Carrel is single-owner first, with optional family accounts later. Everything pe
 
 - An owner account with full control.
 - Optional additional users later ([#41](https://github.com/oddrationale/carrel/issues/41)), each with their own progress, annotations, flashcards and librarian chats.
-- Each person has a personal library, and there can be shared libraries with members. A child, for example, is a member of the children's library.
+- Each person has a private library of their own, and each server has one shared library. A book shows there when the person who added it marks it as shared.
 - Sign-in that is easy on mobile and stays signed in; device list with remote sign-out.
 
 ### AI and privacy
