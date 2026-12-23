@@ -79,7 +79,7 @@ Carrel is built for one owner's library first, but nothing in it should assume a
 - **Works for other libraries.** Import from Calibre and from common audiobook layouts (Libation, Audiobookshelf-style author/title folders, plain MP3 folders).
 - **Scales past one person's shelf**, to libraries of thousands of books.
 - **Documented**: a user guide, an admin guide, and API and MCP documentation.
-- **Open to contributions**, with a public issue tracker and roadmap.
+- **Open to feedback**, with a public issue tracker and roadmap. While Carrel is early in development, pull requests are limited to collaborators; anyone can open an issue.
 
 ## Designed around a real library
 
