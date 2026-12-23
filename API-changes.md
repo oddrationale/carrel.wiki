@@ -20,6 +20,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 5 | December 23, 2026 | [A time zone per person](#added-at-level-5) |
 | 6 | December 23, 2026 | [People, invitations, codes for another device, and adding books by upload](#added-at-level-6) |
 | 7 | December 23, 2026 | [Sharing books, and files on them](#added-at-level-7) |
+| 8 | December 23, 2026 | [Sending a file in pieces](#added-at-level-8) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -30,6 +31,27 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 8
+
+A large file can be sent in pieces, so that no request takes long and a lost connection costs little ([#118](https://github.com/oddrationale/carrel/issues/118)). The result is an
+upload like any other. `POST /uploads` with the whole file stays, and suits small files and fast connections.
+
+| Method & path | Returns | Why |
+|---|---|---|
+| POST `/uploads/start` | `UploadProgress` `{ id, name, sizeBytes, receivedBytes, finished }` | Start a file: `{ name, sizeBytes, key? }`. Its size and the room for it are checked now, with the errors of `POST /uploads`. |
+| PUT `/uploads/:upload?at=` | `UploadProgress` | The next piece as the raw request body, of any length. `at` is where in the file it starts, and has to be `receivedBytes`; otherwise 409 `wrong_offset`. 400 `wrong_size` when it goes past `sizeBytes`; that piece is then forgotten. |
+| GET `/uploads/:upload` | `UploadProgress` | How much has arrived. |
+| POST `/uploads/:upload/finish` | `Upload` | All of it is there. Asking again gives the same answer. 409 `not_complete` when some is missing. |
+
+- **After any failure**, ask how much arrived and go on from `receivedBytes`. What came in of a request that was cut off is kept, also
+  when the server restarts. A new request for a file takes over from one that still hangs.
+- **`key`** is the sender's own mark for exactly this file, for example a hash of its first and last bytes with the time it was changed. The same
+  person starting a file with the same key, name and size gets the one from before back, as far as it got. Without a key it's always a new one.
+- **Keep pieces to about ten seconds.** Many proxies stop a request after 60 seconds or 100 MB. A small file is quicker in one request.
+- An upload that isn't finished counts with its whole size as waiting to be added, and is deleted a day after its last piece. Using it before it's finished
+  answers 400 `not_complete`.
+- An upload link (`?k=`) and a `write` token work for all four.
 
 ### Added at level 7
 
@@ -188,7 +210,7 @@ needs it, and that screen fails.
 | POST `/backups` | `Backup` | "Back up now". Queues a backup for the worker, or returns the one already waiting or running. |
 | GET `/backups/:id/download` | file | The backup (`pg_dump` custom format). Cookie or bearer auth only (no `?t=`). 404 once pruned. |
 | GET `/storage` | `StorageStatus` `{ kind, disk, bucket }` | Where the book files are. `kind` is `bucket` when a [storage bucket](Deploying#keeping-books-in-a-bucket) is set up, else `disk`. `disk` has `files`, `bytes`, `freeBytes?` and `totalBytes?` (with a bucket, its files are the ones waiting to move); `bucket` has `files` and `bytes`. |
-| POST `/uploads?name=` | `Upload` `{ id, name, sizeBytes, sha256 }` (201) | Library model. The raw file is the request body (any content type). Use the id in the JSON calls below within a day; unused uploads are deleted. 413 `too_large` over `UPLOAD_MAX_MB`, 400 `upload_failed` for an empty or interrupted upload. |
+| POST `/uploads?name=` | `Upload` `{ id, name, sizeBytes, sha256 }` (201) | Library model. The raw file is the request body (any content type). It has to arrive within five minutes, or less behind a proxy; [pieces](#added-at-level-8) have no such limit. Use the id in the JSON calls below within a day; unused uploads are deleted. 413 `too_large` over `UPLOAD_MAX_MB`, 400 `upload_failed` for an empty or interrupted upload. |
 | POST `/books/:id/editions` | `Edition` (201) | Add an edition from uploads (`CreateEditionRequest`): one ebook file or an audiobook's tracks, with `title?`, `narrators?`, `provenance?` (default `{ madeBy: 'owner' }`), `sourceEditionId?`, `preferred?`, `extent?` (default: that of `sourceEditionId`, else `full`) and `chapterAudio?` (each file is one chapter's audio that can be replaced on its own). Kind and format come from the file name. 409 `duplicate` (same file already in the book), 400 `unsupported_format` / `unreadable`. |
 | PATCH `/editions/:id` | `Edition` | Rename (`title`, `narrators`), set its `extent`, or choose it as the edition that opens for its kind (`preferred: true`; `false` lets Carrel choose again). |
 | DELETE `/editions/:id` | `{ ok }` | Remove an edition for good: its library files, places, read-along and transcript. Source files stay and aren't imported again. 409 `last_edition` (the book's only edition), 409 `job_in_progress`. |
@@ -273,7 +295,7 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   endpoints: reading the library, and, with a `write` token, adding and changing cards, shelves, editions, derived
   content, read-along and transcripts, starting a scan or a backup. Everything else (settings, tokens, sources,
   backup files, the trash, removing anything) answers 403 `forbidden`. A `read` token gets 403 for every change.
-- **File links**: `/files/:id`, `/derived/:id/content`, `/editions/:id/work-file` and `POST /uploads` also accept `?k=<key>`, a signed link made by
+- **File links**: `/files/:id`, `/derived/:id/content`, `/editions/:id/work-file`, `POST /uploads` and sending in pieces (`/uploads/…`) also accept `?k=<key>`, a signed link made by
   an MCP tool. It works for an hour, for that one file (an upload link takes any number of files), and stops when its
   token is revoked.
 
@@ -282,7 +304,7 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   `kind: 'device'` doesn't.
 - **Errors** are `{ error: { code, message } }`. Codes used: `invalid_request` (400, zod validation),
   `unauthorized`/`invalid_credentials` (401), `not_found` (404), `already_set_up`/`already_exists`/`job_in_progress`/`duplicate`/`last_edition`/`only_version` (409),
-  `too_large` (413), `unsupported_format`/`unreadable`/`bad_index`/`bad_source`/`upload_failed` (400),
+  `too_large` (413), `unsupported_format`/`unreadable`/`bad_index`/`bad_source`/`upload_failed`/`wrong_size` (400), `wrong_offset`/`not_complete` (409),
   `bad_code`/`wrong_code`/`code_over`/`bad_setup_code`/`wrong_password`/`no_email` (400), `passwords_off`/`sign_in_again` (403), `email_failed` (502), `too_many_emails` (429), `rate_limited` (429, login is limited to 5/min/IP, wrong codes to 10), `internal` (500).
 - **Failed sign-ins**: after 10 failed ones for an account within 15 minutes, `POST /auth/login` answers 429
   `too_many_failures`. A browser that has signed in to the account before, and an address a signed-in device has used lately, are counted by themselves. The answer is the

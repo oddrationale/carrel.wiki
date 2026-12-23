@@ -52,7 +52,7 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | No | An S3-compatible bucket for off-server copies of each backup. Also `BACKUP_S3_REGION` (default `auto`), `BACKUP_S3_PREFIX` (default `carrel/`) and `BACKUP_S3_PATH_STYLE` (default `true`). |
 | `LIBRARY_S3_ENDPOINT`, `LIBRARY_S3_BUCKET`, `LIBRARY_S3_ACCESS_KEY_ID`, `LIBRARY_S3_SECRET_ACCESS_KEY` | No | An S3-compatible bucket for the book files, instead of this server's disk. See [Keeping books in a bucket](#keeping-books-in-a-bucket). Also `LIBRARY_S3_REGION` (default `auto`), `LIBRARY_S3_PREFIX` (default `library/`) and `LIBRARY_S3_PATH_STYLE` (default `true`). |
 | `TRASH_DAYS` | No | Days a deleted book stays in the trash before it's deleted for good. Default 30; `0` keeps it until you empty the trash. |
-| `UPLOAD_MAX_MB` | No | Largest file the apps and AI agents can upload (an edition, chapter audio, a summary file), in MB. Default 4096. Unfinished uploads wait in the library volume (`.carrel-uploads`, or `UPLOAD_DIR`) and are deleted after a day. A reverse proxy in front of Carrel needs a body limit at least this large. |
+| `UPLOAD_MAX_MB` | No | Largest file the apps and AI agents can upload (an edition, chapter audio, a summary file), in MB. Default 4096. Unfinished uploads wait in the library volume (`.carrel-uploads`, or `UPLOAD_DIR`) and are deleted after a day. The web app sends large files in short pieces, so a reverse proxy needs no longer time limit and no larger body limit for it ([Adding books](#adding-books)). |
 
 Other settings the server reads (`SCAN_CRON`, default every 30 minutes; `AUTO_SOURCE`; `CORS_ORIGINS`; `SKILLS_DIR`, a folder of skills to offer agents instead of the ones in the image; and more) are listed at the bottom of `.env.example`. To pass one that the compose file doesn't list, add it to the `environment` of both `server` and `worker` in a `docker-compose.override.yml`.
 
@@ -164,7 +164,11 @@ To stop using email, remove these settings and redeploy. Passwords then work aga
 
 ## Adding books
 
-In a browser, press **Add books** in the library and choose files, or drop them on that page. An upload has to reach the server within about five minutes, and a reverse proxy may allow less ([#118](https://github.com/oddrationale/carrel/issues/118)): put large audiobooks in a watched folder instead.
+In a browser, press **Add books** in the library and choose files, or drop them on that page. Large audiobooks work over slow connections too.
+
+**Reverse proxies need no settings for this.** The web app sends a large file in pieces of about ten seconds each, which fit within the usual limits: 60 seconds to read a request (Traefik's default) and 1 MB or 100 MB for one request (nginx's default, and some CDNs). It makes the pieces smaller when it has to. A connection that is lost, or a server that restarts, only makes it wait and go on. Leave the proxy's time limits as they are: they protect the server.
+
+Agents and scripts that send a whole file in one request (`POST /uploads`) do depend on those limits. It has to arrive within five minutes, or sooner behind a proxy, and the proxy has to allow its size. They can [send it in pieces](API-changes#added-at-level-8) too.
 
 Or copy books into the sources folder on the server, for example:
 

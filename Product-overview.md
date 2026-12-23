@@ -123,7 +123,7 @@ Unsupported files are kept with the book and can be downloaded, so nothing is lo
 - **Calibre import.** Point Carrel at a Calibre library. It reads titles, authors, series, tags, ratings, identifiers, covers, descriptions and custom columns. Calibre is an import source; after import, Carrel owns the library.
 - **Audiobook folder import.** Point Carrel at an audiobook folder, such as Libation's output. It reads embedded tags and chapters, folder names (including `[ASIN]`), cover art and companion PDFs. A folder of MP3s becomes one audiobook, with tracks in order.
 - **Sources.** Calibre libraries, audiobook folders and other folders are added as sources in settings. Carrel watches them, and new files appear in the library on their own, the way Plex libraries work. This covers new Libation downloads and books saved by other tools.
-- **Upload.** Everyone, whoever runs the server included, chooses files or drops them on Add books in the web app. The Android app points there; sharing a file to it isn't built yet ([#6](https://github.com/oddrationale/carrel/issues/6)).
+- **Upload.** Everyone, whoever runs the server included, chooses files or drops them on Add books in the web app. A large audiobook may take hours over a slow connection: it goes on after interruptions. The Android app points there; sharing a file to it isn't built yet ([#6](https://github.com/oddrationale/carrel/issues/6)).
 - **Needs a look.** Nothing waits in a queue. A book Carrel is unsure about (a possible duplicate, an unmatched pair, missing metadata) is added anyway and listed under Needs a look on Add books, with its reason, the evidence and a one-tap fix (Merge, Find details). Nothing is guessed silently.
 
 ### Metadata
