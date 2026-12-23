@@ -77,6 +77,8 @@ A reply goes on when nobody listens. The stream has the events `metadata`, `valu
 - `Locator.para?: number` – paragraph index within `href` (same numbering as search passages).
 - `Edition.bookId?`, `Edition.pageCount?` (PDFs).
 - `BookSummary.coverInk?` – text colour that reads on `coverColor` (from the prototype's placeholder palette).
+- `BookSummary.coverAspect?` – the cover's width divided by its height (1 for a square audiobook cover), so clients can keep its shape before it loads. Absent without a cover, or until the worker has measured an older one (it does that when it starts).
+- `GET /books?sort=`: also `opened` – the book whose reading or listening place changed last comes first; books never opened follow.
 - `NeedsLook.caption?` (e.g. "EPUB, from Sources") and `NeedsLook.createdAt?`.
 - `DeckSummary.bookTitle?`, `ReviewItem.bookTitle?`.
 - `Shelf` objects (GET/POST `/shelves`) are `{ id, name, bookCount }`.
