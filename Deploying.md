@@ -44,7 +44,7 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | No | A mail server, for signing in with a code by email. See [Email](#email-optional). |
 | `POSTGRES_PASSWORD` | Yes | Database password. `POSTGRES_USER` and `POSTGRES_DB` default to `carrel`. |
 | `SOURCES_PATH` | No | A host folder to watch for books, e.g. `/srv/carrel/sources`. A host path makes it a bind mount; without it, a named volume is used. |
-| `TZ` | No | Time zone for "today" in study stats and the new-cards-a-day limit. Default `UTC`. |
+| `TZ` | No | Time zone for the backup and scan schedules, and for the study day of someone whose devices haven't said where they are yet. Everyone else's study day turns at midnight in their own time zone (Settings → Study). Default `UTC`. |
 | `WATCH_POLLING` | No | `true` if new files in the sources folder aren't noticed (network shares, some Docker setups). |
 | `LOG_LEVEL` | No | `debug`, `info` (default), `warn` or `error`. |
 | `BACKUP_CRON` | No | When the worker backs up the database, as a cron in `TZ`. Default `0 3 * * *` (03:00 every day); `off` turns automatic backups off. See [Backups](#backups). |

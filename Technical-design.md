@@ -155,6 +155,15 @@ With read-along data, a place in the text converts to a time in the audio and ba
 
 The scheduler is FSRS with a target of 90%. Again brings a card back in 10 minutes. Every person has their own schedule for a card. Undo voids that person's last review and restores only that card's schedule. New cards have a daily limit (10, 20 or 30); reviews have none, because a cap only builds a backlog.
 
+**Study days** turn at midnight in the person's own time zone (`services/study-day.ts`): new cards a day, today's reviews, study days and the days ahead, also in what agents are told. When a card is due doesn't depend on it.
+
+- The zone is a setting of the person's (`timeZone` in `user_settings`), an IANA name. The first device they use sets it. Until then it is the server's (`TZ`).
+- When it changes, the day they are in goes on until the next midnight in the new zone, so new cards are neither lost nor given twice. For that the setting also keeps when it was changed and when that day had started.
+- Study days of the past are shown by the zone of now: a review late in the evening can move to the next day after a change.
+- A day starts at its first moment there: at 01:00 where the clock skips midnight, and at the first of two midnights. Days of 23 and 25 hours count as one day.
+- All of it is worked out in Node (`packages/shared/src/time-zone.ts`) and given to Postgres as moments, so the two never need the same list of zones.
+- An older version of Carrel ignores the setting and goes by `TZ` again. There is no migration to take back.
+
 ### Search
 
 Full-text search runs over `text_segments` (English stemming), and titles and authors match with trigrams, so small typing mistakes are fine. A hit carries its place, so it opens at the paragraph, or at the time in the audio.

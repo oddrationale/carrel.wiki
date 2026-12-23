@@ -17,6 +17,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 2 | December 23, 2026 | [Devices, the password, one-time codes and links](#added-at-level-2) |
 | 3 | December 23, 2026 | [A hidden edition, and a deck by its book's id](#added-at-level-3) |
 | 4 | December 23, 2026 | [Signing in by email, and passwords on or off](#added-at-level-4) |
+| 5 | December 23, 2026 | [A time zone per person](#added-at-level-5) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -27,6 +28,17 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 5
+
+- `Settings.timeZone?`: whose midnight starts this person's study day, as an IANA name ("Europe/Paris"). Missing until one of
+  their devices has said so; until then their days are the server's (`TZ`).
+- `PATCH /settings` takes `timeZone`, to change it, and `deviceTimeZone`, the zone of the device that asks, which only
+  counts for someone who has none yet. Both apps send `deviceTimeZone` when `Settings.timeZone` is missing. 400
+  `invalid_request` for a name the server doesn't know, or an offset like "+02:00". The server answers the name as
+  it writes it, which can be an older name of the same zone ("Asia/Calcutta" for "Asia/Kolkata").
+- `StudyStats.studyDays` and `forecast` are dates in that zone. `forecast[0].date` is the person's today: use it for a
+  calendar, not the device's date.
 
 ### Added at level 4
 
@@ -240,7 +252,8 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
 - **Review**: Again schedules the card 10 minutes out (learning/relearning); other grades use FSRS (90%
   retention, no fuzz). `GET /review/next` serves due cards first, then new cards up to the daily limit; it never
   serves a learning card before it is due, so after Again the session ends with "N cards to try again in
-  10 minutes" (`done.again`). `done` counts today's reviews (server time zone, `TZ`).
+  10 minutes" (`done.again`). `done` counts today's reviews, in the person's time zone
+  (`Settings.timeZone`).
 - **Undo** voids one's own most recent review (any deck) and restores only that card's schedule; edits made since stay.
   404 `not_found` when there is nothing to undo, or when that card can't be seen any more.
 - **Sources**: `Source.path` is relative to `SOURCES_DIR` (`"."` is the folder itself). `POST /sources` accepts a
