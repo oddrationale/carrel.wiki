@@ -41,6 +41,7 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | `PUBLIC_URL` | Yes | The address people use, e.g. `https://carrel.example.com`. An `https://` URL turns on Secure cookies and HSTS. |
 | `SESSION_SECRET` | Yes | A long random string, e.g. from `openssl rand -hex 32`. Keep it stable: it signs the file links agents use, which stop working when it changes. Carrel doesn't start with the example value and warns about one shorter than 32 characters. Changing it keeps your library and sign-ins. |
 | `TRUSTED_PROXIES` | No | How many reverse proxies are in front of Carrel, so that limits on sign-ins count the caller's own address. Default 1. Use `0` when Carrel is reached directly, and `2` behind a CDN plus a proxy, if the proxy is set to trust the CDN's addresses. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | No | A mail server, for signing in with a code by email. See [Email](#email-optional). |
 | `POSTGRES_PASSWORD` | Yes | Database password. `POSTGRES_USER` and `POSTGRES_DB` default to `carrel`. |
 | `SOURCES_PATH` | No | A host folder to watch for books, e.g. `/srv/carrel/sources`. A host path makes it a bind mount; without it, a named volume is used. |
 | `TZ` | No | Time zone for "today" in study stats and the new-cards-a-day limit. Default `UTC`. |
@@ -100,7 +101,47 @@ Make a one-time link on the server, from the compose project's folder:
 docker compose exec server node apps/server/dist/index.js sign-in-link
 ```
 
-It prints a link and a code. Open the link, or type the code under **Use a one-time code** on the sign-in page or in the Android app. The page also lets you choose a new password, which signs out your other devices. The code works once, for 15 minutes, and a newer one replaces it. Anyone who has it can sign in as you, so don't share it. In Dokploy, run the part from `node` on in the server container's terminal.
+It prints a link and a code. Open the link, or type the code under **Use a one-time code** on the sign-in page or in the Android app. The page also lets you choose a new password, which signs out your other devices (not when [passwords are turned off](#turning-passwords-off)). The code works once, for 15 minutes, and a newer one replaces it. Anyone who has it can sign in as you, so don't share it. In Dokploy, run the part from `node` on in the server container's terminal.
+
+## Email (optional)
+
+Carrel works without email: you sign in with a password, and `sign-in-link` helps when you can't. With email set up, you can sign in with a 6-digit code or a link from an email instead, and turn passwords off if you like.
+
+Any provider that offers SMTP works. Add these to your `.env`:
+
+| Variable | What it does |
+|---|---|
+| `SMTP_HOST` | Your provider's mail server, e.g. `smtp.resend.com` |
+| `SMTP_PORT` | `465` (TLS from the start) or `587` (STARTTLS, the default) |
+| `SMTP_USER` | The SMTP user name. For Resend, it is always `resend` |
+| `SMTP_PASSWORD` | The SMTP password. For Resend, an API key |
+| `MAIL_FROM` | The sender, e.g. `"Carrel <carrel@mail.example.com>"`. It must be on a domain your provider has verified |
+
+For example, with [Resend](https://resend.com), whose free plan is enough for a family:
+
+1. Add a subdomain used only for sending, such as `mail.example.com`, so your other DNS records aren't affected.
+2. Add the DNS records Resend shows you (DKIM, and SPF with the return path), then have it verify the domain.
+3. Add a DMARC record: a TXT record at `_dmarc.mail.example.com` with the value `v=DMARC1; p=none;`.
+4. Create an API key with **Sending access**, limited to that domain, and use it as `SMTP_PASSWORD`.
+5. Leave click and open tracking off. Click tracking rewrites links, including sign-in links.
+
+Keep the password out of version control. The connection is always encrypted and the mail server's certificate checked. If something is missing or wrong, Carrel starts all the same, and says what in **Settings → Devices and password** and in the server's log.
+
+After the redeploy, open **Settings → Devices and password** and press **Send a test email**. Enter the code from it, and your address is confirmed: from then on the sign-in page offers **Email me a code instead**. Until then nobody can sign in with an email to it.
+
+Carrel sends at most 90 emails in 24 hours, which fits the free plans that allow 100 a day. At most 50 of those can be asked for by people who aren't signed in and ask from a place Carrel doesn't know.
+
+### Turning passwords off
+
+Once you have signed in by email, **Settings → Devices and password** has **Turn passwords off**. Everyone then signs in with a code by email, and passwords are refused everywhere. Devices that are signed in stay signed in. An Android app that hasn't been updated yet only knows passwords: if it has to sign in, close it and open it again until it offers a code by email.
+
+If email stops working:
+
+- On a device that is still signed in, press **Turn them on** in the same place.
+- On the server, `docker compose exec server node apps/server/dist/index.js passwords-on` turns passwords on again, the same ones as before.
+- `sign-in-link` signs you in either way (see [If you can't sign in](#if-you-cant-sign-in)).
+
+To stop using email, remove these settings and redeploy. Passwords then work again, also when they were turned off, and the server's log says so.
 
 ## Adding books
 
@@ -162,7 +203,7 @@ Since the update that gives decks, cards, reviews and notes their owners and eac
 3. Run `apps/server/drizzle/undo/0015.sql` from the repository on the database: `docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < apps/server/drizzle/undo/0015.sql`. It puts every schedule back on its card, with the reviews done since, in one transaction.
 4. Start the older version.
 
-The update after it adds a table for one-time codes (migration `0016`). An older version runs on the updated database as it is, and ignores that table. Only to go back to before `0015`, run `apps/server/drizzle/undo/0016.sql` first, the same way.
+The update after it adds a table for one-time codes (migration `0016`). An older version runs on the updated database as it is, and ignores that table. The one after that adds what signing in by email needs (migration `0017`). An older version runs on that too, and takes passwords again, also when they were turned off. Only to go back to before `0015`, run `apps/server/drizzle/undo/0017.sql` and then `0016.sql` first, the same way. `0017.sql` forgets which addresses were confirmed and that passwords were turned off.
 
 The `0015` script refuses, and changes nothing, once someone has cards, reviews or notes on another person's book: the older version would mix them up. Then only a backup from before the update goes back. Updating again later works as usual.
 
@@ -216,7 +257,7 @@ A restore replaces the whole database with the backup, in one transaction: if an
 
 In Dokploy, run steps 2–4 in a terminal on the server from the compose project's folder, or stop the two services in the UI and run step 3 there.
 
-Restoring an older backup brings back the database as it was then. Books imported later are found again by the next scan, but places and cards made since are gone. Books deleted since come back if their files still exist. So do the sign-ins and the password of that time: afterwards, sign out the devices you no longer use, and disconnect old agents. Files that moved to a storage bucket after the backup was made are found there again within a minute of the worker starting.
+Restoring an older backup brings back the database as it was then. Books imported later are found again by the next scan, but places and cards made since are gone. Books deleted since come back if their files still exist. So do the sign-ins, the password and the email address of that time, and whether passwords were on: afterwards, sign out the devices you no longer use, and disconnect old agents. Files that moved to a storage bucket after the backup was made are found there again within a minute of the worker starting.
 
 The backup and restore are tested in CI against a real Postgres (`apps/server/test/backups.test.ts`).
 
@@ -224,7 +265,7 @@ The backup and restore are tested in CI against a real Postgres (`apps/server/te
 
 `docker compose logs -f server worker` (or the Logs tab in Dokploy). Set `LOG_LEVEL=debug` for more detail.
 
-Failed sign-ins are logged as `failed sign-in` with the caller's address, never the email or password. The setup code of a server without an account is printed there too, and is worthless once the account exists.
+Failed sign-ins are logged as `failed sign-in` with the caller's address, never the email or password. An email that couldn't be sent is logged as `email not sent` with the kind of error, never the address or the code. The setup code of a server without an account is printed there too, and is worthless once the account exists.
 
 ## Android app releases
 

@@ -56,6 +56,15 @@ mise run dev:web             # optional: Vite dev server for the web app with ho
 
 Open http://localhost:3000 and create the owner account, with the setup code `mise run dev` prints. Local overrides (for example `LOG_LEVEL`) can go in `apps/server/.env.local`, which the dev server reads if it exists.
 
+To try email, run a mail catcher and point the dev server at it. Never use a real mail service for this.
+
+```sh
+docker run --rm -d --name carrel-mail -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 docker.io/axllent/mailpit
+SMTP_HOST=127.0.0.1 SMTP_PORT=1025 MAIL_FROM='Carrel <carrel@example.com>' mise run dev
+```
+
+The emails show at http://localhost:8025. A mail server on the same machine is the only one that may do without encryption.
+
 `mise run dev:web` serves the web app at http://localhost:5173 with hot reload and proxies `/api`, `/reader` and `/healthz` to the server on port 3000 (set `CARREL_SERVER` to point it elsewhere). Run `mise run dev` alongside it.
 
 ### Several worktrees at once
@@ -230,10 +239,11 @@ mise run admin -- tokens           # access tokens for agents, and what they cha
 mise run admin -- backups          # database backups, the schedule and off-server copies
 mise run admin -- backup           # make a backup now, wait and download it to <config dir>/backups (--latest, --out=<dir>)
 mise run admin -- trash            # books in the trash
+mise run admin -- sign-in          # sign in with a code by email, where passwords are turned off
 mise run admin -- logout           # end the CLI's session
 ```
 
-Add `--json` to any command for the raw API response. Every command only reads, except `backup` (it makes a backup), `deploy` and `logout`. Backups hold the whole database, so the downloaded files are saved private (chmod 600).
+Add `--json` to any command for the raw API response. Every command only reads, except `backup` (it makes a backup), `deploy`, `sign-in` and `logout`. Backups hold the whole database, so the downloaded files are saved private (chmod 600).
 
 The CLI needs the server address and the owner's login. Set `CARREL_URL`, `CARREL_EMAIL` and `CARREL_PASSWORD` in the environment, or put them in `~/.config/carrel/admin.env` (or in `$CARREL_CONFIG_DIR/admin.env`) and keep the file private:
 
@@ -244,7 +254,9 @@ CARREL_EMAIL=you@example.com
 CARREL_PASSWORD='your password'
 ```
 
-The CLI signs in once and keeps that session's token in `admin-session.json` in the same folder, because the server allows only five sign-ins a minute. It shows up as "Carrel admin CLI" among your sessions.
+The CLI signs in once and keeps that session's token in `admin-session.json` in the same folder, because the server allows only five sign-ins a minute. It shows up as "Carrel admin CLI" among your devices.
+
+**Where passwords are turned off**, leave `CARREL_PASSWORD` out and run `mise run admin -- sign-in` once. It has the server send you an email and asks for the 6-digit code. The code from `sign-in-link` works too: `mise run admin -- sign-in ABCD-EFGH-JKMN`. The session lasts until it hasn't been used for 90 days, and `check:live` uses it as well. An access token wouldn't do: those are for agents, and don't open settings, backups or jobs.
 
 ## Looking at a live server in a browser
 
@@ -271,7 +283,7 @@ How it stays harmless:
 - **What it does change.** Only its own session, which it ends by signing out. Reading a book's details also gives the book an empty deck if it has none, as opening it in the app does; books get one when they are added, so normally nothing happens.
 - **It cleans up.** It closes every tab and signs out, also after a failure or Ctrl+C. Its session is called "Carrel live check".
 
-It ends with a list of what passed and failed, and exits with 1 if anything failed. It uses the same address and login as `mise run admin` and never prints them. Screenshots go to `data/live-check/`, which git ignores. They show your library, so don't share them.
+It ends with a list of what passed and failed, and exits with 1 if anything failed. It uses the same address and login as `mise run admin` and never prints them. Without a password it borrows the session that `mise run admin -- sign-in` saved: then it doesn't sign in or out at all, the guard refuses those requests too, and the session stays. Screenshots go to `data/live-check/`, which git ignores. They show your library, so don't share them.
 
 If the first two lines (`healthz` and `mcp without a token`) fail and the rest passes, the server was still restarting. Run it again.
 

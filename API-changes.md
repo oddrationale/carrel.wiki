@@ -16,6 +16,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 1 | December 23, 2026 | The version check itself, and the [removals](#removed-at-level-1) |
 | 2 | December 23, 2026 | [Devices, the password, one-time codes and links](#added-at-level-2) |
 | 3 | December 23, 2026 | [A hidden edition, and a deck by its book's id](#added-at-level-3) |
+| 4 | December 23, 2026 | [Signing in by email, and passwords on or off](#added-at-level-4) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -26,6 +27,25 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 4
+
+| Method & path | Returns | Why |
+|---|---|---|
+| POST `/auth/login/email` | `{ request }` | Ask for an email to sign in with (`{ email, request? }`). The answer is the same, and as fast, whether or not an email is sent. With the `request` of an earlier answer, the codes sent before go on working on the same screen. 400 `no_email` when the server can't send any. |
+| POST `/auth/login/email/code` | `AuthResponse` | Sign in with the 6-digit code from the email (`{ request, code, deviceName?, kind? }`). 400 `wrong_code`, or `code_over` when it was used, is too old or was tried five times. |
+| GET `/auth/sign-in` | `SignInSettings` | Your address and how signing in works here: `{ email, emailConfirmed, emailUsed, owner, canSend, problem?, passwords, passwordsOff }`. `problem` is for the owner: what's wrong with the email settings or the last email. `passwordsOff` is the setting, `passwords` whether they work now. |
+| POST `/auth/email` | `{ request }` | Send a code to an address (`{ email, request? }`): your own, to see that email arrives, or a new one. A new one needs a sign-in from the last hour, or it answers 403 `sign_in_again`. 502 `email_failed` when the mail server doesn't take it. |
+| POST `/auth/email/confirm` | `{ ok }` | The code from that email (`{ request, code }`). A new address then replaces the old one, which is told. 409 `email_taken`. |
+| PUT `/auth/passwords` | `{ ok }` | For the owner: `{ on }`. Turning them off answers 409 `email_not_tried` until they have signed in by email, and 409 `no_email` without email settings. |
+
+- `GET /status` has `signIn: { password, email }`: which ways to sign in to show. A server that doesn't send it takes passwords only.
+- `POST /auth/login`, `POST /auth/password` and a `newPassword` in `POST /auth/code` answer 403 `passwords_off` while passwords are turned off.
+  An Android app from before level 4 gets words of its own, about updating.
+- `POST /auth/code` also takes the code from an email's link, and a whole link pasted in its place.
+- `POST /auth/password` and `POST /auth/sign-out-others` take `disconnectAgents?`, which also ends every access token and connection.
+- Too many emails answers 429 `too_many_emails`. The message says what to do. Wrong codes are counted on the code itself: five
+  tries answer `wrong_code`, and after that the code answers `code_over` and a new email is needed.
 
 ### Added at level 3
 
@@ -194,7 +214,7 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
 - **Errors** are `{ error: { code, message } }`. Codes used: `invalid_request` (400, zod validation),
   `unauthorized`/`invalid_credentials` (401), `not_found` (404), `already_set_up`/`already_exists`/`job_in_progress`/`duplicate`/`last_edition`/`only_version` (409),
   `too_large` (413), `unsupported_format`/`unreadable`/`bad_index`/`bad_source`/`upload_failed` (400),
-  `bad_code`/`bad_setup_code`/`wrong_password` (400), `rate_limited` (429, login is limited to 5/min/IP, wrong codes to 10), `internal` (500).
+  `bad_code`/`wrong_code`/`code_over`/`bad_setup_code`/`wrong_password`/`no_email` (400), `passwords_off`/`sign_in_again` (403), `email_failed` (502), `too_many_emails` (429), `rate_limited` (429, login is limited to 5/min/IP, wrong codes to 10), `internal` (500).
 - **Failed sign-ins**: after 10 failed ones for an account within 15 minutes, `POST /auth/login` answers 429
   `too_many_failures`. A browser that has signed in to the account before, and an address a signed-in device has used lately, are counted by themselves. The answer is the
   same for an email without an account.

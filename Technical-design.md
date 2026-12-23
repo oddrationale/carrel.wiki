@@ -46,7 +46,7 @@ flowchart TB
 | Search | Postgres full-text search, plus `pg_trgm` and `unaccent` |
 | Job queue | pg-boss, on the same Postgres |
 | MCP | The official TypeScript SDK v2 |
-| Sign-in | Built in: password sessions, one-time codes, access tokens, and a small OAuth server for MCP clients |
+| Sign-in | Built in: sessions, passwords, codes by email (Nodemailer, over SMTP), one-time codes, access tokens, and a small OAuth server for MCP clients |
 | Web app | React 19, Vite, TanStack Router and Query, Tailwind CSS v4 |
 | Android app | Expo SDK 58, Expo Router, NativeWind v5 (pinned to a release candidate), `expo-audio` |
 | Ebook reader | foliate-js, vendored in `packages/reader/vendor` |
@@ -229,8 +229,8 @@ At `/mcp`, over Streamable HTTP, for clients on the 2025 protocol versions and o
 
 | Who | Method |
 |---|---|
-| Owner in the web app | Password; a session in a secure cookie |
-| Owner in the Android app | Password; a session token, kept in the phone's secure storage |
+| Owner in the web app | Password, or a code by email when the server can send any; a session in a secure cookie |
+| Owner in the Android app | The same; a session token, kept in the phone's secure storage |
 | Owner who can't sign in | A one-time link or code made on the server (`sign-in-link`) |
 | Claude, ChatGPT, Claude Code and Codex | OAuth 2.1; the owner approves each connection and chooses read or read and write |
 | Scripts, and agents that can't sign in | Access tokens, read or read and write, made in Settings → Connections |
@@ -243,11 +243,25 @@ Passwords are hashed with scrypt; tokens and codes are random and stored as SHA-
 
 - **A session is a device.** It ends 90 days after its last use; using it renews it. The web app's cookie is renewed when the app opens. Settings → Account → Devices and password lists them and signs out one or all others.
 - **A new password** signs out every other device and voids codes that weren't used yet. Agents stay connected; they have their own list under Connections.
-- **One-time codes** (`sign_in_codes`): 12 letters and digits without look-alikes (60 random bits), written `ABCD-EFGH-JKMN`. The link is `/code#ABCD-EFGH-JKMN`: what comes after `#` is never sent to a server, and the page uses the code only when its button is pressed, so a mail or chat app that previews the link doesn't use it up. The row is deleted in the transaction that makes the session, so it works once. Today there is one kind, `recovery`, for 15 minutes; a newer one replaces it. Invitations are meant to be another kind.
+- **One-time codes** (`sign_in_codes`): 12 letters and digits without look-alikes (60 random bits), written `ABCD-EFGH-JKMN`. The link is `/code#ABCD-EFGH-JKMN`: what comes after `#` is never sent to a server, and the page uses the code only when its button is pressed, so a mail or chat app that previews the link doesn't use it up. The row is deleted in the transaction that makes the session, so it works once. This kind, `recovery`, lasts 15 minutes and a newer one replaces it. [Emails](#signing-in-by-email) bring two more kinds, and invitations are meant to be another.
 - **A new server** asks for a setup code that it prints when it starts without an account. It's kept in memory, so a restart prints another.
 - **No sign-in in addresses.** The Android app sends its session as a header. What can't send one gets a signed link (`?k=`) to one file: the reader's web view and the lock screen's cover for an hour, an audiobook's tracks for 12 hours (expo-audio's playlist sends no headers on Android; the player gets new links when they run out). A link ends with the session it was made with. The reader page takes the key off the address and sends it as the header `X-Carrel-Link`, so the book stays in the browser's cache. `?t=<session>` still works for apps from before API level 2.
 - **What is still open ends too** (`services/open-streams.ts`). Live updates, downloads, uploads and agents' streams are listed in memory with the session or connection that started them. Every 5 seconds one query looks which of those are gone, whatever ended them, and cuts the rest off.
 - **Limits.** Sign-ins: 5 a minute from an address, and 10 failed ones in 15 minutes for an account. A browser that has signed in before, and an address that a signed-in device has used in the last 7 days, are counted by themselves, so a stranger's guesses don't lock the owner out at home. Wrong setup and one-time codes: 10 a minute from an address. The current password, when changing it: 10 wrong ones in 15 minutes for a session. Addresses come from `TRUSTED_PROXIES`. The counts are in memory. Answers are the same whether or not an account or code exists.
+
+### Signing in by email
+
+`services/mail.ts`, `services/mail-texts.ts`, `services/email-codes.ts` and `api/email-routes.ts`. Optional: it needs `SMTP_*` and `MAIL_FROM` ([Deploying → Email](Deploying#email-optional)). Without them nothing about email shows. With wrong ones the server starts all the same, and the owner sees what's wrong in Settings and in the log.
+
+- **An email has two secrets for one use.** The link has a long code, like those of `sign-in-link`, and works anywhere: `/code#…`, with a button to press. The 6-digit code could be guessed, so it only works together with `request`, a 256-bit secret that the asking screen was given. It lasts 15 minutes and five tries, counted before the code is compared. Using either uses up both.
+- **Nothing shows who has an account.** Every address gets an answer and a row in `sign_in_codes`. Only a confirmed address of an account gets the email, a random moment after the answer.
+- **Confirmed** means that a code sent to the address came back (`users.email_confirmed_at`), as a test email or when changing the address. The one typed at setup starts unconfirmed.
+- **Asking again** never ends a code already sent. On the same screen the older and the newer code both work.
+- **Changing the address** needs a sign-in from the last hour, so a borrowed device isn't enough, and a code from the new address. Then the old address is told, codes sent before stop working, and signing in by email counts as untried.
+- **Addresses** are kept in lower case and plain ASCII, so no look-alike letter counts as another. The server's own address in links comes from `PUBLIC_URL`, never from a request.
+- **Sending.** The connection is always encrypted and the certificate checked, except to a mail server on the same machine (for development). Every step has a time limit. The log gets the kind of error, never the address, the code or what the mail server answered.
+- **Limits**, in memory. From one place: 10 emails in 15 minutes and 40 a day. To one address: 3 in 15 minutes and 6 a day when strangers ask; 5 and 10 from a browser that has signed in before or a place where Carrel is in use, each counted apart. The whole server: 90 in 24 hours, of which strangers can use up 50, so that small free plans last and the owner still gets theirs. Wrong 6-digit codes are counted only on the code they were tried for, five each, so nobody's wrong codes stop someone else's code. How many codes can be guessed at is how many emails an address can be sent: for strangers 30 guesses a day, each one in a million. A link goes on working when its code has used up its tries.
+- **Passwords off** is one setting for the whole server (`settings`, key `passwords`), which the owner can choose after signing in by email with a confirmed address. It counts only while the server has valid email settings. If those are removed or broken, passwords work again and the log and Settings say so. If only the mail server is down, passwords stay off, because an outage could be someone's doing; signed-in devices stay signed in, one of them can turn passwords on again, and so can `passwords-on` on the server. `sign-in-link` always works.
 
 ### OAuth for MCP clients
 
@@ -262,7 +276,7 @@ Built in December 2026 as a small layer over access tokens (`services/oauth.ts`,
 
 ### Hardening for a public endpoint
 
-- Limits on sign-in by address and by account, and on MCP calls by token.
+- Limits on sign-in by address and by account, on the emails anyone can make the server send, and on MCP calls by token.
 - No public pages besides sign-in, the page for one-time codes and the setup of a new server; the OAuth approval page needs a signed-in person.
 - Scripts only run from the server's own files (a Content-Security-Policy on every answer). Books are other people's HTML shown in frames on the same origin, so without it a script inside an EPUB could act as the owner. Interactive EPUBs that need their own scripts don't run them.
 - Changes signed with the session cookie are refused when they come from another website, and so are signing in and setting up.
