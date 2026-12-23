@@ -20,7 +20,7 @@ Throughout this page, `carrel.example.com` stands for your domain and `your-serv
 | `server` | The API, the web app and the reader bundle on port 3000. Runs database migrations on start. Health check: `GET /healthz`. |
 | `worker` | Imports, scans and backups. Same image as the server, started with the `worker` role. |
 
-The image is built from the repository's `Dockerfile` (Node 24 with ffmpeg, and the Postgres 17 client tools for backups). There is no published image yet, so the first deploy builds it on the server.
+The image is built from the repository's `Dockerfile` (Node 24 with ffmpeg, and the Postgres 17 client tools for backups). GitHub builds it for each release, for amd64 and arm64, and each released `docker-compose.yml` names its image (`ghcr.io/oddrationale/carrel:0.4.0`), so your server builds nothing. To run another version or an image of your own, set `CARREL_IMAGE` in `.env`, for example `CARREL_IMAGE=carrel:latest` after `mise run image`.
 
 Data lives in Docker volumes:
 
@@ -63,8 +63,9 @@ On the server:
 ```sh
 git clone https://github.com/oddrationale/carrel.git
 cd carrel
+git switch --detach v0.4.0  # use the latest published release tag
 cp .env.example .env     # then fill in PUBLIC_URL, SESSION_SECRET, POSTGRES_PASSWORD, SOURCES_PATH
-docker compose up -d --build
+docker compose up -d
 ```
 
 Then put a reverse proxy with HTTPS in front of the `server` container's port 3000. Any proxy works (Caddy, Traefik, nginx). To reach Carrel directly on `http://localhost:3000`, for testing or for a proxy running on the host, copy `docker-compose.override.example.yml` to `docker-compose.override.yml`: it publishes port 3000 and shows how to bind-mount a local sources folder.
@@ -85,7 +86,7 @@ carrel.example.com {
 4. Domains: add `carrel.example.com` for service `server`, port 3000, with HTTPS and a Let's Encrypt certificate. Dokploy's Traefik handles TLS.
 5. Deploy. Logs show in Dokploy; its health checks use `/healthz`.
 
-To redeploy, push to the branch and press **Deploy** in Dokploy, or call Dokploy's `compose.deploy` API with a Dokploy API key. You can also turn on Dokploy's auto-deploy on push.
+Wait for a published release and check that the compose file names that version before pressing **Deploy**. Leave automatic deployment on push off. During a build, `main` may already name an unpublished image.
 
 ## First run
 
@@ -190,14 +191,15 @@ Carrel calls no AI service and needs no AI key. To use your library from Claude 
 
 ## Updating
 
+The [release notes](https://github.com/oddrationale/carrel/releases) say whether the database changes, and whether there are new settings. If the database changes, make a backup first (Settings → Backups → **Back up now**).
+
 ```sh
-git pull
-docker compose up -d --build
+git fetch --tags
+git switch --detach v0.4.0     # use the tag of the published release you chose
+docker compose up -d
 ```
 
-(In Dokploy, press Deploy.) Database migrations run when the server starts; the worker waits for them.
-
-Run the same version of the server and the worker, and update when nothing is being imported: an older worker can't add books once the server has updated the database.
+(In Dokploy, press Deploy.) Database migrations run when the server starts; the worker waits for them. Update when nothing is being imported: an older worker can't add books once the server has updated the database.
 
 **The apps.** A web page left open during an update asks to be reloaded. The Android app and the server check that they fit together: if an update of the server no longer works with an app, the app says "Please update Carrel" and what to do. If you publish the app yourself, publish it before such an update, so phones can update first.
 
@@ -206,28 +208,45 @@ Run the same version of the server and the worker, and update when nothing is be
 This version takes out the built-in librarian and what was left of Carrel's own narration. Audiobooks it narrated keep working, with their voice, read-along and cost.
 
 - **Back up first** (Settings → Backups → Back up now). The update deletes the record of past AI spending, finished narration jobs, the AI settings, and an OpenRouter key saved in Settings. Going back to an older version needs that backup.
-- **The librarian's `agent` container**, if you ran it, isn't in the compose file any more: add `--remove-orphans` to `docker compose up -d --build` once.
+- **The librarian's `agent` container**, if you ran it, isn't in the compose file any more: add `--remove-orphans` to `docker compose up -d` once.
 - **Remove these variables**; nothing reads them: `LIBRARIAN`, `COMPOSE_PROFILES=librarian`, `AGENT_URL`, `AGENT_PORT`, `INTERNAL_URL` and every `OPENROUTER_*`.
 - **Keep the pgvector image** for Postgres. Carrel doesn't use the extension now, but existing databases and older backups contain it, and restoring them needs it.
 - **Backups from before** restore as usual, and are brought up to date when the server starts.
 - **Android:** the app doesn't have to be updated first or at the same time. To set up a new phone, use a newer APK than v0.3.0, or open the app twice so it can update itself.
 
-### Going back after decks, cards and notes got owners
+### Going back
 
-Since the update that gives decks, cards, reviews and notes their owners and each person their own schedule (migration `0015`), a version of Carrel from before it can't save a review or a new card on the updated database, and shows the schedules as they were at the update. To go back to such a version and keep what was studied since:
+**When the database didn't change** since the older version (the release notes say so), just run that version: `git checkout v0.4.0`, then `docker compose up -d`. From the checkout that went live, `mise run release:live -- --back` returns to the recorded previous commit. It can restore a previous phone update only if it recorded the matching group and fingerprint.
 
-1. Stop the server and the worker: `docker compose stop server worker`.
-2. Make a backup (`pg_dump`, or Back up now before stopping).
-3. Run `apps/server/drizzle/undo/0015.sql` from the repository on the database: `docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < apps/server/drizzle/undo/0015.sql`. It puts every schedule back on its card, with the reviews done since, in one transaction.
-4. Start the older version.
+**When it did change**, look up each migration between the two versions here:
 
-The update after it adds a table for one-time codes (migration `0016`). An older version runs on the updated database as it is, and ignores that table. The one after that adds what signing in by email needs (migration `0017`). An older version runs on that too, and takes passwords again, also when they were turned off. Only to go back to before `0015`, run `apps/server/drizzle/undo/0017.sql` and then `0016.sql` first, the same way. `0017.sql` forgets which addresses were confirmed and that passwords were turned off.
+| Migration | An older version on the changed database | To take it back |
+|---|---|---|
+| `0018` (people and invitations) | Keep it installed to block new sessions for removed people. Keep the old worker stopped | See below before using `undo/0018.sql` |
+| `0017` (signing in by email) | Works. Takes passwords again, also when they were turned off | `undo/0017.sql`: forgets which addresses were confirmed, and that passwords were off |
+| `0016` (one-time codes) | Works, and ignores it | `undo/0016.sql` |
+| `0015` (decks, cards and notes have owners) | **Doesn't**: it can't save a review or a new card, and shows the schedules as they were at the update | `undo/0015.sql`, after `0018`, `0017` and `0016`. Puts every schedule back on its card with the reviews done since. Refuses, and changes nothing, once someone has cards, reviews or notes on another person's book |
+| `0014` and earlier | Not known: restore the backup | — |
 
 The update that lets you invite people is migration `0018`. Leave it in place if you have to go back one version. The database still refuses a new session for a removed person. The previous server may send them email or show an error when they try to sign in. **Keep the old worker stopped while anyone is removed.** It can scan their folders and empty their trash. Use the new version to bring them back or let cleanup finish before going back to normal operation.
 
 To undo the migration, stop the server and worker first. Run `apps/server/drizzle/undo/0018.sql` before `0017.sql`. It refuses while anyone is removed. It discards unused invitations and device codes, the record of who saw a help notice and pending folder cleanup. Make a full backup first.
 
-The `0015` script refuses, and changes nothing, once someone has cards, reviews or notes on another person's book: the older version would mix them up. Then only a backup from before the update goes back. Updating again later works as usual.
+The automatic rollback starts the worker, so it refuses to cross `0018` even with `--accept=database`. For emergency access, keep both services stopped until you have checked the accounts and backups. Start only the previous server with `docker compose up -d --no-deps server` against the existing Postgres. See [recovering from a mistaken deletion](#recovering-from-a-mistaken-deletion).
+
+For later migrations, if the older version works with all of them, go back as above (`mise run release:live -- --back --accept=database`; when the server is down and can't make a backup, `--accept=database,no_backup`). Otherwise take back what it doesn't work with, newest first:
+
+1. Make a backup, and stop the server and worker: `docker compose stop server worker`.
+2. Run each script: `docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < apps/server/drizzle/undo/0017.sql`. Each is one transaction: it does all of it or nothing.
+3. Start the older version: `git checkout v0.4.0` and `docker compose up -d`, or from your computer `mise run release:live -- --back --accept=database,no_backup` (the server is down, so it can't make another backup).
+
+If a script refuses, stop and check why. If you need to [restore](#restoring), check for removed people and keep matching copies of the database, library volume and any bucket objects first. Whatever was read, listened to and studied since is lost then, so prefer a fix in a new release when Carrel still works.
+
+**A new migration** needs a row here in the same piece of work.
+
+### Releases from your own fork
+
+To have a server that follows your own releases, let the platform follow a branch called `live` instead of `main`: create it at the commit that is running, set it as the branch in Dokploy, and change the image's name in `docker-compose.yml` to your own. From then on `mise run release:live` moves the branch. It records the requested version. Check what the server actually reports after an interruption. See [Development → Going live](Development#going-live).
 
 ## Keeping books in a bucket
 
@@ -310,7 +329,7 @@ Failed sign-ins are logged as `failed sign-in` with the caller's address, never 
 
 The Android app is sideloaded (there is no Play Store listing yet). On first launch it asks for your server's address, then you sign in. The address can be changed later in Settings → Home server.
 
-APKs are built either on Expo's build service (EAS) or locally. The commands below are mise tasks; see [Development](Development) for the toolchain.
+APKs are built by GitHub for each release, on Expo's build service (EAS), or locally. The commands below are mise tasks; see [Development](Development) for the toolchain.
 
 ### Before your first release from a fork
 
@@ -319,17 +338,15 @@ APKs are built either on Expo's build service (EAS) or locally. The commands bel
 
 ### A new APK
 
-Build a new APK for native changes: new dependencies with native code, changes to `app.config.ts`, or a new version.
+GitHub builds a signed APK with every release and attaches it; nothing has to be raised by hand. Native changes (new dependencies with native code, or changes to `app.config.ts`) only reach people with it.
 
-1. Bump `version` in `apps/mobile/package.json` and `android.versionCode` in `apps/mobile/app.config.ts`. `app.config.ts` is the source of truth (`eas.json` uses `appVersionSource: local`).
-2. Run `mise run apk:eas`. It builds the `production` profile (a signed APK on the `production` update channel), waits, downloads it to `dist-apk/carrel-<version>-eas.apk`, and checks which key signed it.
-3. `mise run apk:eas -- preview` builds the `preview` profile (channel `preview`) instead.
+`mise run apk:eas` builds the same on Expo's servers, if you ever need to: it downloads `dist-apk/carrel-<version>-eas.apk` and checks which key signed it. `-- preview` builds the `preview` profile (channel `preview`). Expo's free plan limits the number of builds a month. APKs from GitHub, from EAS and from your computer take the same over-the-air updates: what counts is the fingerprint, the channel and the key.
 
-Expo's free plan limits the number of builds a month and queues them at low priority, so a build can take a while to start.
+An APK ignores updates that were published before it was built.
 
 ### Over-the-air updates
 
-For changes to JavaScript, styles and images only:
+`mise run release:live` publishes one when the app changed. It is for changes to JavaScript, styles and images only. By hand:
 
 ```sh
 mise run update -- "what changed"
@@ -339,7 +356,7 @@ This publishes to the `production` channel (`CHANNEL=preview` for preview builds
 
 Updates only reach builds with a matching runtime version. The runtime version is a fingerprint of the native project, so after a native change `eas update` publishes under a new fingerprint, and older APKs keep their current code until they are updated to a new APK.
 
-To roll back a bad update, run `eas update:republish` for an earlier update or `eas update:roll-back-to-embedded` (from `apps/mobile`), or publish a fix.
+`mise run release:live -- --back` can republish the previous update for the same fingerprint. By hand, run `eas update:republish` for an earlier update or `eas update:roll-back-to-embedded` (from `apps/mobile`), or publish a fix.
 
 ### Signing
 

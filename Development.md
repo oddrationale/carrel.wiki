@@ -130,6 +130,10 @@ The scripts use Docker when it works without sudo and Podman otherwise; set `CON
 | `emulator:take`, `emulator:release` | Reserve the one emulator for this checkout, or let others use it |
 | `admin` | Check a running server's settings, access tokens and jobs (see [Checking a running server](#checking-a-running-server)) |
 | `check:live` | Look at the live server in a headless browser without changing anything on it (see [Looking at a live server in a browser](#looking-at-a-live-server-in-a-browser)) |
+| `pr:check` | What a pull request still needs before it may merge itself; `--merge` merges that commit once it passes |
+| `release` | Make the release that is ready, and wait until it is published |
+| `release:live` | Put the checked-out release on your server and phones (see [Going live](#going-live)); `-- --dry-run`, `-- --back` |
+| `deploy` | Deploy again what is live (see [The deploy webhook](#the-deploy-webhook)) |
 | `apk` | Build the release-signed APK locally into `dist-apk/` |
 | `apk:eas` | Build the release APK on Expo Build (EAS) and download it to `dist-apk/`; `-- preview` for the preview profile |
 | `update` | Publish an over-the-air update (EAS Update) to the production channel: `mise run update -- "message"` |
@@ -164,53 +168,91 @@ This builds the shared packages, then runs every package's tests at the same tim
 - **API client** (`packages/client`): Vitest for the version check, against made-up answers.
 - **Admin CLI** (`apps/admin`): Vitest against a fake server; no network. One test runs headless Chromium behind the live check's guard, and shows that saves made while a tab closes don't get through.
 
-## CI and releases
+## From a change to a release
 
-GitHub Actions runs three workflows from `.github/workflows/`:
+[AGENTS.md](https://github.com/oddrationale/carrel/blob/main/AGENTS.md#from-a-change-to-a-release) has the steps for whoever makes a change. This is what happens behind them, in `.github/workflows/`:
 
-- **CI** (`ci.yml`) on every pull request and push to `main` runs four jobs side by side: `check` (format, lint, types), `test`, `image` (builds the server image for amd64 and starts a server and worker from it against an empty database) and `android` (bundles the app's JavaScript, and on pull requests compares the app's fingerprint with `main`'s). Chromium and the test books are cached between runs, and the API test uses the runner's Docker for Postgres.
-- **Updates** (`updates.yml`) merges routine dependency updates: see [Dependency updates](#dependency-updates).
-- **Release** (`release.yml`) on a version tag such as `v0.4.0`:
-  - builds the server image for amd64 and arm64 and pushes it to `ghcr.io/oddrationale/carrel` with the tags `0.4.0`, `0.4` and `latest` (the image reports the version through `CARREL_VERSION`);
-  - builds the Android APK signed with the release key;
-  - creates a GitHub release for the tag with generated notes and the APK attached.
+| Workflow | When | What it does |
+|---|---|---|
+| **CI** (`ci.yml`) | Every pull request, and every push to `main` | `check` (format, lint, types), `test`, `image` (builds the server image for amd64 and starts a server and worker from it), `android` (bundles the app's JavaScript) and `fingerprint` (does the app's native part change?) |
+| **Title** (`title.yml`) | Every pull request | Checks that the title can be a line in the release notes |
+| **Updates** (`updates.yml`) | After CI, and every two hours | Merges routine [dependency updates](#dependency-updates) |
+| **Main health** (`main-health.yml`) | After CI and Release PR on `main` | Opens an issue labelled `main: red` when something fails there, and closes it when it passes again |
+| **Release PR** (`release-please.yml`) | Every push to `main` | Keeps the pull request with the next release up to date, and starts Release when it is merged |
+| **Release** (`release.yml`) | Called by Release PR | Builds, tries and publishes the release |
 
-  Starting it by hand (**Actions → Release → Run workflow**) is a dry run: it builds the image and the APK, keeps the APK as a workflow artifact, and publishes nothing.
+**Rules on `main`** (`.github/rulesets/main.json`): a pull request; `check`, `test`, `image`, `android` and `title` green; every comment resolved; squash merges only. They hold for everybody, the owner's account too, because agents use it. `fingerprint` isn't required: it warns when people will need a new APK and blocks an unattended dependency update. Branches needn't be up to date with `main` before they merge: CI runs again on `main` after each merge, and once more on exactly the released commit.
 
-To release, make sure `main` is green, then tag and push:
+To change the rules, change the file and then send it to GitHub: `gh api -X PUT repos/oddrationale/carrel/rulesets/<id> --input .github/rulesets/main.json` (`gh api repos/oddrationale/carrel/rulesets` shows the ids).
 
-```sh
-git tag v0.4.0 && git push origin v0.4.0
-```
+**What GitHub can't know** is in `mise run pr:check -- <number>`: whether Codex reviewed this commit and whether the owner recorded a short second review of the risky part of a sensitive change. The list of sensitive paths is in `apps/admin/src/release/pr.ts`. Use the command from a trusted checkout. The GitHub merge button does not check these reviews. For ordinary PRs, Codex is enough. Wait for the review summary for the current commit. Ask with `@codex review` if it is missing after a push. After two hours the command can label it `review: later` and proceed if every other check passes. A sensitive change still needs its focused review.
 
-The APK's own version comes from `apps/mobile/package.json` and `versionCode` in `app.config.ts`, so bump those first when the release includes a new APK.
+The author handles failed checks, conflicts and review feedback, then checks `main` after the merge. In T3 Code the coordinating thread watches and passes problems to the author. If `main: red` opens, the fix or revert can use `--fixes-main`.
 
-The release key lives in four repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. They hold the same key as `carrel-release.keystore` in the Carrel config folder, so release APKs update apps installed from local or EAS builds. Forks don't get these secrets; a fork's release builds need its own key.
+### Versions and notes
 
-The first push to GHCR creates the package as private. Make it public once under the package's settings on GitHub so self-hosters can pull it without logging in.
+One version for everything: server, web app and Android app. [release-please](https://github.com/googleapis/release-please) works it out from the titles of the merged pull requests, and changes it in every file that names it. Before 1.0, `feat` raises the middle number and so does a breaking change (`feat!`); `fix`, `perf` and `deps` raise the last. The app's `versionCode` follows from the version (0.4.2 is 402).
 
-Pushing or merging to `main` deploys nothing and publishes no Android update; both happen separately, with a release.
+In the notes are `feat` (New), `fix` (Fixed), `perf` (Faster), `revert` (Taken back) and `deps` (Kept up to date). The other kinds aren't, and don't make a release by themselves. To correct a line after merging, edit the merged pull request's description: `BEGIN_COMMIT_OVERRIDE`, the better title, `END_COMMIT_OVERRIDE`, each on its own line.
+
+### Making a release
+
+`mise run release` merges release-please's pull request and waits. GitHub makes a draft release and then:
+
+- runs CI on exactly that commit;
+- builds the server image for amd64 and arm64, pushes it to `ghcr.io/oddrationale/carrel` as `0.5.0`, and starts it on both kinds of processor;
+- builds the Android APK with a temporary key, checks the fingerprint and channel, then signs and verifies it on a clean runner after CI and the image tests pass, without any shared build cache;
+- when everything passed, publishes the release with the APK and `release.json` (the image's digest, the app's fingerprint), and moves the image tags `0.5` and `latest`.
+
+If something fails, the release stays a draft and nobody gets it. Run the failed jobs again, or fix it on `main`; the fix becomes the next version. A version's image is never replaced.
+
+The workflows use GitHub's own short-lived token; there is no personal token to look after. The price is that GitHub waits for somebody to start CI on release-please's pull request, which `mise run release` does with your `gh` login. It verifies the bot branch, the version-only changes and notes, successful checks and Codex review before merging. Codex may not look at the bot's pull request by itself: if the command stops for a missing review, comment `@codex review` on it once, handle what comes back, and run the command again. The first release took about 20 minutes from there to publication.
+
+**Release → Run workflow** by hand is a dry run: it builds both, keeps a test APK with a disposable key and publishes nothing. That APK cannot update an installed release.
+
+Keep the release key only in the `signing` environment, restricted to the `main` branch. The four environment secrets are `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. It is the same key as `carrel-release.keystore` in the Carrel config folder, so APKs from GitHub, EAS and your computer install over each other and take the same over-the-air updates. A fork needs its own.
+
+### Going live
+
+`mise run release:live` puts the release that is checked out on your server and phones. It runs on your computer, because that is where the logins are, and prints none of them. In order:
+
+1. The checkout is exactly a published release, and its image is on GHCR, unchanged and public.
+2. It says what changes. New required settings stop it.
+3. If the database changes, it rehearses that on the newest backup (`mise run rehearse`).
+4. It waits until no job runs, and stays clear of scans and the daily backup.
+5. A backup, downloaded.
+6. It moves the branch `live` to the release's commit and calls the deploy webhook. The hosting platform follows that branch, where `docker-compose.yml` names exactly this version's image.
+7. The server says it is the new version. A second backup shows that the worker runs, and every row is compared with the first.
+8. `mise run check:live`.
+9. If the app changed and its fingerprint didn't: the over-the-air update, and a look at whether phones are offered it.
+
+It stops at the first thing that is wrong, says what to do, and carries on from there when it is run again. What it needs to remember is in `releases/` in the Carrel config folder. Use the same computer and config folder to finish a release or go back. Each run holds `release.lock` there. After an interruption, remove the empty lock directory only once you know the process and any deployment have stopped. If an update may already have been published, check Expo before retrying. Use `--accept=retry_update` only when the update was never received. A failed rehearsal always stops the release.
+
+- **Nothing changed in the app**: step 9 is skipped.
+- **The database changes**: step 3 is added, and [going back](Deploying#going-back) takes more.
+- **A new APK is needed**: it says so at the end. People install the APK from the release over the one they have. Until then their app keeps working as it is, as long as `MIN_APP_API_LEVEL` allows.
+- **An urgent fix**: the same steps; nothing is skipped. From merged to live takes about 35 minutes. When something is badly wrong, go back first (`mise run release:live -- --back`, about 3 minutes; add `--accept=no_backup` when the server doesn't answer) and fix it after.
 
 ## Dependency updates
 
-Dependabot opens updates on Mondays, for versions that have been out for a week (the same week as `minimumReleaseAge` in `pnpm-workspace.yaml`). When CI finishes, and once a day, `updates.yml` goes through them:
+Dependabot opens updates on Mondays, for versions that have been out for a week (the same week as `minimumReleaseAge` in `pnpm-workspace.yaml`). When CI finishes, and every two hours, `updates.yml` goes through them:
 
-- **These merge themselves** when every CI job passed on exactly that commit: patch and minor updates of npm packages, of the actions used in `.github/actions/`, and of the server image's Node (within its major version). After merging, it starts CI on `main`.
+- **These merge themselves** when every CI job passed on exactly that commit: patch and minor updates of npm packages, of the actions used in `.github/actions/`, and of the server image's Node (within its major version). The verified routine bumps use the same Codex and thread checks. After merging, it starts CI on `main` and has the release notes updated. What becomes part of Carrel is one line in them; tools and actions aren't mentioned.
 - **These wait** with the label `updates: waiting` and a comment that says why: major versions; minor updates of 0.x packages; anything that belongs to the Expo SDK; pg-boss, Drizzle and the Postgres driver; nodemailer; Vite+; the actions named in the workflow files (checkout, and what only a release runs); and any update that fails CI, for example because it changes the Android app's fingerprint.
 - **Left alone**: pull requests by anybody else, from forks, or on other branches. An update waits too when it has any commit besides the one Dependabot made and GitHub signed, or changes files it shouldn't.
 
 The rules are in `apps/admin/src/updates/policy.ts`, and the groups in `.github/dependabot.yml` follow them. To see what would happen now: `GH_TOKEN=$(gh auth token) node apps/admin/src/updates/merge.ts --dry-run`.
 
-**Taking on a waiting one.** Read the release notes, try it on a branch, make the changes it needs, and merge the pull request or push the same update to `main` (Dependabot then closes its own).
+**Taking on a waiting one.** Read the release notes, try it on a branch, make the changes it needs, and open your own pull request with it (Dependabot then closes its own).
 
 - *Expo*: `pnpm exec expo install --check` in `apps/mobile` says which versions go with the SDK, and `--fix` takes them. If the fingerprint changes, keep it for the next APK. React Native and its libraries only get patches from Dependabot; a new SDK comes as one pull request for `expo`, as a reminder.
 - *Vite+*: `vite-plus`, `vite` and `vitest` in `pnpm-workspace.yaml` and `vp` in `mise.toml` go together.
 
-**Security fixes** come at once and follow the same rules. One that is less than a week old fails to install; its CI is tried again every day and it merges itself when the week is over. If it can't wait: add exactly that version to `minimumReleaseAgeExclude` on `main`, as described there, and comment `@dependabot rebase` on the pull request.
+**Security fixes** come at once and follow the same rules. One that is less than a week old fails to install; its CI is tried again every day and it merges itself when the week is over. If it can't wait: add exactly that version to `minimumReleaseAgeExclude` with a pull request, as described there, and comment `@dependabot rebase` on the pull request.
 
 Not updated by Dependabot: `react-native-css` (a nightly version that goes with nativewind), the tools in `mise.toml`, `packageManager` in `package.json`, the Postgres image in `docker-compose.yml`, the vendored foliate-js, and Node's major version.
 
-GitHub also scans for secrets (and refuses a push that has one), for known problems in dependencies, and the code itself with CodeQL: see the repository's **Security** tab. `main` can't be deleted and its history can't be overwritten; ordinary pushes work as always.
+GitHub also scans for secrets (and refuses a push that has one), for known problems in dependencies, and the code itself with CodeQL: see the repository's **Security** tab.
 
 ## Changing the API
 
@@ -286,7 +328,7 @@ The CLI signs in once and keeps that session's token in `admin-session.json` in 
 
 ## Looking at a live server in a browser
 
-`mise run check:live` opens a running server in a headless browser, looks at the main pages, and proves that it changed nothing. Run it after each release. It takes about a minute.
+`mise run check:live` opens a running server in a headless browser, looks at the main pages, and proves that it changed nothing. `mise run release:live` runs it. It takes about a minute.
 
 ```sh
 mise run check:live                # book titles are left out of the output
@@ -315,26 +357,18 @@ If the first two lines (`healthz` and `mcp without a token`) fail and the rest p
 
 To look at something else, add it to `apps/admin/src/live/walk.ts` rather than writing a separate script. Try it on your dev server first by setting `CARREL_URL`, `CARREL_EMAIL` and `CARREL_PASSWORD`.
 
-## Deploying from the terminal
+## The deploy webhook
 
-`mise run deploy` deploys your server through your hosting platform's **deploy webhook** and waits until it is back:
-
-```sh
-mise run deploy                # deploy main and wait for the server to restart
-mise run deploy -- --force     # deploy even while jobs are running
-mise run deploy -- --no-wait   # return once the deploy has started
-```
-
-It shows the commit it will deploy (the tip of `origin/main`, with a note if you have local commits that aren't pushed), refuses while jobs are running, calls the webhook with a push event for the branch, and waits until `GET /status` reports a new `startedAt`. A scan that was running starts again after the restart.
-
-The webhook URL is the only deploy credential it needs, and it can only start a deploy of that one app. Put it in `CARREL_DEPLOY_WEBHOOK`, in the environment or in `admin.env` or `dokploy.env` in the Carrel config folder, and keep the file private. Set `CARREL_DEPLOY_BRANCH` if the platform deploys a branch other than `main`.
+`mise run release:live` deploys through your hosting platform's **deploy webhook**. The URL is the only deploy credential it needs, and it can only start a deploy of that one app. Put it in `CARREL_DEPLOY_WEBHOOK`, in the environment or in `admin.env` or `dokploy.env` in the Carrel config folder, and keep the file private.
 
 ```sh
 # ~/.config/carrel/dokploy.env  (chmod 600)
 CARREL_DEPLOY_WEBHOOK=https://dokploy.example.com/api/deploy/compose/<token>
 ```
 
-On **Dokploy** the URL is on the app's **Deployments** tab. Dokploy only accepts it while the app's **Autodeploy** setting is on. That doesn't make pushes deploy on their own unless something else calls the webhook, such as a GitHub webhook on the repository, so with none set up, deploys still happen only when you run `mise run deploy`. Other platforms with a deploy webhook that accepts a GitHub-style push work the same way.
+The platform has to follow the branch `live`; see [Deploying](Deploying#releases-from-your-own-fork). On **Dokploy** the URL is on the app's **Deployments** tab, and only works while **Autodeploy** is on. Moving the branch deploys nothing by itself, unless something else calls the webhook. Other platforms with a webhook that accepts a GitHub-style push work the same way.
+
+`mise run deploy` deploys what `live` says once more, for example after changing a setting. It refuses while jobs run (`-- --force`), and waits until the server is back (`-- --no-wait`).
 
 ## Building the Android app
 
@@ -344,7 +378,7 @@ On **Dokploy** the URL is on the app's **Deployments** tab. Dokploy only accepts
 mise run apk
 ```
 
-This runs `expo prebuild --clean` and a Gradle release build, and writes a signed APK to `dist-apk/carrel-<version>.apk`. No Expo account is needed. Options: `SKIP_PREBUILD=1` reuses the existing `android/` folder, `SKIP_DEPS=1` skips rebuilding the workspace packages.
+For a release, GitHub does this. It runs `expo prebuild --clean` and a Gradle release build, and writes a signed APK to `dist-apk/carrel-<version>.apk`. No Expo account is needed. Options: `SKIP_PREBUILD=1` reuses the existing `android/` folder, `SKIP_DEPS=1` skips rebuilding the workspace packages.
 
 The APK is signed with a release key kept outside the repository, in the Carrel config folder: `~/.config/carrel` by default, or wherever `CARREL_CONFIG_DIR` points. The first `mise run apk` creates `carrel-release.keystore` and its password file `keystore.env` there. Back up that folder and copy it to any machine you build releases on: Android only installs an update signed with the same key.
 
@@ -357,7 +391,7 @@ mise run update -- "Fix the reader font"  # ship JS/asset changes over the air t
 
 These need Expo access: `EXPO_TOKEN`, or a token in `expo.token` (chmod 600) in the Carrel config folder, or an `eas login` session. EAS signs with the same release key once it is uploaded as the project's Android credential, so EAS and local APKs install over each other.
 
-Updates only reach builds with the same native fingerprint: anything that changes native code or `app.config.ts` needs a new APK (bump `version` and `versionCode`). The full release flow, including forks, channels, rollbacks and signing, is on [Deploying](Deploying#android-app-releases).
+Updates only reach builds with the same native fingerprint: anything that changes native code or `app.config.ts` needs a new APK. Forks, channels, rollbacks and signing are on [Deploying](Deploying#android-app-releases).
 
 ## Working with Claude Code
 
