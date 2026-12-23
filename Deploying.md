@@ -112,9 +112,9 @@ It prints a link and a code. Open the link, or type the code under **Use a one-t
 2. Send them the link or the code yourself, or let Carrel mail it. It works once, for 7 days. Whoever accepts it first gets the account, so send it to them alone. You can take it back until it's used.
 3. They choose a name and a password (or confirm their address, when passwords are off), and see how to get Carrel on their phone.
 
-Everyone has a library of their own, with their own places, cards, notes, statistics and connections. Nobody sees anyone else's, and books can't be shared yet. Everyone, you included, can add books by choosing files in a browser (**Add books**). You can also give someone a source folder: put it beside your own, not inside it, and choose the person when you add it. Carrel looks for new books there as it does in yours. If your whole sources folder is one source, as setup makes it, remove that source first and add its subfolders one by one; books already in your library stay there.
+Everyone has a library of their own, with their own places, cards, notes, statistics and connections. Nobody sees anyone else's books until they are shared: anyone can share their own with everyone on the server, from the book's ⋯ menu or with "Select books" in the library. Notes, cards and places are never shared. Everyone, you included, can add books by choosing files in a browser (**Add books**). You can also give someone a source folder: put it beside your own, not inside it, and choose the person when you add it. Carrel looks for new books there as it does in yours. If your whole sources folder is one source, as setup makes it, remove that source first and add its subfolders one by one; books already in your library stay there.
 
-**What you can reach.** Carrel shows you nobody else's books, but whoever runs a server can always open its files, database and backups. People are told that before they accept.
+**What you can reach.** Carrel shows you only the books that others share, but whoever runs a server can always open its files, database and backups. People are told that before they accept.
 
 **When someone can't sign in**, make them a link on the People page. It works for 24 hours. They're told that you made one.
 

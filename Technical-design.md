@@ -128,7 +128,7 @@ The owner invites, removes and helps people on the People page (`services/people
 
 ### Sharing a book
 
-The API can do this from level 7; the screens for it come next ([#41](https://github.com/oddrationale/carrel/issues/41)). The code is in `services/sharing.ts`. Only the routes of the apps lead to it, which take no access token, and a test fails when an agent tool does. The two tools that move editions between books refuse what would change who sees something (`keepSharing` in `services/move-editions.ts`): joining a shared book with a private one, and taking out an edition that everyone sees.
+The API can do this from level 7, and the web app has the screens; Android's come next ([#41](https://github.com/oddrationale/carrel/issues/41)). The code is in `services/sharing.ts`. Only the routes of the apps lead to it, which take no access token, and a test fails when an agent tool does. The two tools that move editions between books refuse what would change who sees something (`keepSharing` in `services/move-editions.ts`): joining a shared book with a private one, and taking out an edition that everyone sees.
 
 Whoever sees a shared book can add editions, notes and cards to it. Those are theirs and private. Only editions (the files) can be shared, one at a time; notes and flashcards stay their maker's alone. A transcript or read-along follows its editions. The book's owner can hide an edition someone shared: then only the two of them see it, and only the owner can undo that. Whoever added it is told so quietly (`Edition.hiddenByOwner`), and nobody else is. Nobody is told that someone has something private on a book, also not by "this book already has that file".
 

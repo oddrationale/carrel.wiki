@@ -562,7 +562,10 @@ Carrel works for one person, and for a family on one server. Everything personal
 - They can invite others ([#41](https://github.com/oddrationale/carrel/issues/41)), by a link or code they send themselves or by email. Each has a private library, with their own progress, notes, flashcards, statistics and connected agents.
 - Someone who is removed is signed out at once and can be brought back for 30 days. Then their private things are deleted for good.
 - Whoever runs the server can reach its files and backups. People are told so before they accept.
-- Later, each server also has one shared library. A book shows there when the person who added it marks it as shared.
+- Each server also has one shared library. Anyone can share their own books, one at a time or many at once, and stop again. A shared book shows in everyone's library, with who shared it.
+- Only files are shared. Notes, highlights, flashcards and reading places are always private.
+- Anyone can add a file, such as a narration, to a book someone else shared. It is theirs and private until they share it with everyone on that book. The book's owner can hide it from others.
+- When someone stops sharing a book, or deletes it for good, the others keep what they added, in a book of their own. What a removed person shared stays shared and becomes the server owner's.
 - Sign-in that is easy on mobile and stays signed in; device list with remote sign-out.
 
 ### AI and privacy
@@ -593,7 +596,7 @@ The first phase replaces a desktop ebook viewer and a folder of M4B files with o
 | Calibre's role | Carrel owns the library. Calibre and Libation folders are watched sources only. |
 | Where books live | On the server, organized by Carrel. |
 | File formats | Every format is kept, KFX included. The library is the archive and backup. |
-| Users | One person runs the server and can invite others, each with a private library. Sharing books comes later. |
+| Users | One person runs the server and can invite others, each with a private library, and share books in the server's one shared library. |
 | Platforms | Web and Android first. iOS, native desktop and e-ink later. |
 | AI spending | Off by default. Heavy jobs (transcription, sync, narration, conversions) need a cost ceiling approved first ("Approve up to $64" for an estimate of about $58: the estimate plus 10%, rounded up to whole dollars) and stop to ask again if they would cost more. Their charges count as they happen; Stop adds nothing and refunds nothing. Chats and AI-made cards use the monthly budget without asking. One spending total covers all of it, up to a monthly limit. |
 | When AI runs | Only on demand: transcription, read-along sync, narration, conversions, chapter names and flashcard drafts each run when asked, never automatically. |
