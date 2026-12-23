@@ -123,6 +123,10 @@ A reply goes on when nobody listens. The stream has the events `metadata`, `valu
   user has read in this book, and `PATCH /books/:id` takes `spoilerProtection` to change it.
 - `Provenance.agent?`: the agent that made something, e.g. "Claude Code". With it, AI-made means `model` **or** `agent` is set.
 
+- **The reader page** (`/reader/reader.html`, messages to the app): `ready` has `layout`, `reflowable` or `fixed` (the
+  book's own pages; settings for text don't apply). Older servers don't send it: treat that as `reflowable`. In
+  `relocate`, `minutesLeftInChapter` is `null` when it isn't known, as in a fixed layout; it used to be left out.
+
 ## Semantics worth knowing
 
 - **Files in a storage bucket** come from the same `GET /files/:id`, with the same ranges and ETags; `Last-Modified` is only sent for files on disk. New errors: 502 `storage_error` (the bucket didn't answer) and 503 `storage_unavailable` (the file is in a bucket the server has no settings for).
