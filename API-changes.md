@@ -70,7 +70,7 @@ needs it, and that screen fails.
 | GET `/books/:id/derived?kind=` | `{ items: DerivedItem[] }` | Summaries, notes, transcripts, read-along data and anything else made from the book. |
 | POST `/books/:id/derived` | `DerivedItemDetail` (201) | Add an item (`CreateDerivedRequest`: `kind`, `title`, `scope?`, `sources?`, `reaches?`, `provenance`, `format`, and `body` (inline, up to 2 MB) or `upload`). Kinds `read_along` and `transcript` go through the edition endpoints above. 400 `bad_source` for a source edition of another book. |
 | GET `/derived/:id?version=` | `DerivedItemDetail` | The item with the inline `body` of the newest version (or `version`), `shown` and `history`. |
-| GET `/derived/:id/content?version=` | file | The raw content. Accepts `?t=`. |
+| GET `/derived/:id/content?version=` | file | The raw content. Doesn't accept `?t=`; a signed `?k=` link opens it. |
 | POST `/derived/:id/versions` | `DerivedItemDetail` | Make it again: a new version; older ones are kept until removed. |
 | PATCH `/derived/:id` | `DerivedItemDetail` | Rename, or change `reaches`. |
 | DELETE `/derived/:id` | `{ ok }` | Remove the item and every version. |

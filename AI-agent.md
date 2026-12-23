@@ -47,7 +47,8 @@ Client support in December 2026:
 | Token | Tools |
 |---|---|
 | Any | `library_overview`, `list_books`, `list_authors`, `get_book`, `get_contents`, `read_text`, `search_library`, `get_notes`, `list_shelves`, `list_decks`, `get_deck`, `get_download_links`, `job_status` |
-| Read and write | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `save_notes`, `update_notes`, `update_edition`, `update_book`, `move_into_book`, `separate_edition`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript`, `scan_library`, `back_up` |
+| Read and write | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `save_notes`, `update_notes`, `update_edition`, `update_book`, `move_into_book`, `separate_edition`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript` |
+| Read and write, only for the person who runs the server | `scan_library`, `back_up` |
 
 A read-only token doesn't see the write tools. File links work for an hour and stop when their token is revoked. Code: `apps/server/src/mcp`.
 
@@ -91,10 +92,10 @@ Carrel had an AI librarian of its own for a short while: a chat in the apps, run
 
 - The last version with it is tagged [`librarian-parked`](https://github.com/oddrationale/carrel/tree/librarian-parked). This page's history has its design.
 - What it made stays: cards and notes are ordinary ones, and keep saying who made them.
-- Its conversations stay in the database (`chats`, `chat_messages`), where nothing reads them.
+- Its chats, its spoiler setting and its agent's own tables are deleted by the update (migration 0013).
 - An OpenRouter key saved in Settings is deleted by the update.
 
 ## Open questions
 
 - **Skills over MCP is in beta** and Codex doesn't support it yet; the download covers that, and it is worth checking each release.
-- **More than one user:** a token says whose connection it is, but Carrel is single-user today ([#41](https://github.com/oddrationale/carrel/issues/41)).
+- **More than one user:** a tool sees and changes only what the person behind the token may. Carrel still has one user ([#41](https://github.com/oddrationale/carrel/issues/41)).

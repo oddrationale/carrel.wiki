@@ -101,8 +101,6 @@ Postgres and the library files are all the state there is. The schema is in `app
 | People and agents | `users`, `sessions`, `access_tokens`, `token_activity`, `oauth_codes`, `oauth_tokens` |
 | System | `settings`, `jobs`, `backups`, `removed_objects` |
 
-`chats`, `chat_messages` and `books.spoiler_protection` are left from the built-in librarian. Nothing reads them; they are kept because they can hold the owner's conversations.
-
 ### Editions, provenance and derived content
 
 Built in the library-model stage ([#56](https://github.com/oddrationale/carrel/issues/56)); the endpoints are on [API changes](API-changes).
@@ -193,7 +191,7 @@ At `/mcp`, over Streamable HTTP, for clients on the 2025 protocol versions and o
 | Claude, ChatGPT, Claude Code and Codex | OAuth 2.1; the owner approves each connection and chooses read or read and write |
 | Scripts, and agents that can't sign in | Access tokens, read or read and write, made in Settings → Connections |
 
-Passwords are hashed with scrypt; tokens are random and stored as SHA-256 hashes. Carrel is single-user today; family accounts are [#41](https://github.com/oddrationale/carrel/issues/41).
+Passwords are hashed with scrypt; tokens are random and stored as SHA-256 hashes. Carrel has one user today. Every request, job and agent tool already says for whom it runs (`services/context.ts`), and `services/access.ts` decides what that person may see and change. Each route and tool declares who may use it. Family accounts are [#41](https://github.com/oddrationale/carrel/issues/41).
 
 ### OAuth for MCP clients
 
