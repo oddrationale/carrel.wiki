@@ -54,7 +54,7 @@ mise run dev:web             # optional: Vite dev server for the web app with ho
 - `PUBLIC_URL=http://localhost:3000` and a dev-only session secret;
 - the library in `data/library` and the watched sources in `data/sources`, inside the repository.
 
-Open http://localhost:3000 and create the owner account. Local overrides (for example `LOG_LEVEL`) can go in `apps/server/.env.local`, which the dev server reads if it exists.
+Open http://localhost:3000 and create the owner account, with the setup code `mise run dev` prints. Local overrides (for example `LOG_LEVEL`) can go in `apps/server/.env.local`, which the dev server reads if it exists.
 
 `mise run dev:web` serves the web app at http://localhost:5173 with hot reload and proxies `/api`, `/reader` and `/healthz` to the server on port 3000 (set `CARREL_SERVER` to point it elsewhere). Run `mise run dev` alongside it.
 

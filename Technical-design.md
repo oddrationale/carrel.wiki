@@ -46,7 +46,7 @@ flowchart TB
 | Search | Postgres full-text search, plus `pg_trgm` and `unaccent` |
 | Job queue | pg-boss, on the same Postgres |
 | MCP | The official TypeScript SDK v2 |
-| Sign-in | Built in: password sessions, access tokens, and a small OAuth server for MCP clients |
+| Sign-in | Built in: password sessions, one-time codes, access tokens, and a small OAuth server for MCP clients |
 | Web app | React 19, Vite, TanStack Router and Query, Tailwind CSS v4 |
 | Android app | Expo SDK 58, Expo Router, NativeWind v5 (pinned to a release candidate), `expo-audio` |
 | Ebook reader | foliate-js, vendored in `packages/reader/vendor` |
@@ -98,7 +98,7 @@ Postgres and the library files are all the state there is. The schema is in `app
 | Made from books | `derived_items`, `derived_versions` |
 | Reading | `progress`: one row per person and edition |
 | Study | `decks`, `cards`, `card_states` (one row per person and card: their schedule), `card_reviews` |
-| People and agents | `users`, `user_settings`, `sessions`, `access_tokens`, `token_activity`, `oauth_codes`, `oauth_tokens` |
+| People and agents | `users`, `user_settings`, `sessions`, `sign_in_codes`, `access_tokens`, `token_activity`, `oauth_codes`, `oauth_tokens` |
 | System | `settings`, `jobs`, `backups`, `removed_objects` |
 
 ### Whose everything is
@@ -201,11 +201,24 @@ At `/mcp`, over Streamable HTTP, for clients on the 2025 protocol versions and o
 | Who | Method |
 |---|---|
 | Owner in the web app | Password; a session in a secure cookie |
-| Owner in the Android app | Password; a long-lived device token, kept in the phone's secure storage |
+| Owner in the Android app | Password; a session token, kept in the phone's secure storage |
+| Owner who can't sign in | A one-time link or code made on the server (`sign-in-link`) |
 | Claude, ChatGPT, Claude Code and Codex | OAuth 2.1; the owner approves each connection and chooses read or read and write |
 | Scripts, and agents that can't sign in | Access tokens, read or read and write, made in Settings → Connections |
 
-Passwords are hashed with scrypt; tokens are random and stored as SHA-256 hashes. Carrel has one user today, though the data already says whose everything is (see [Whose everything is](#whose-everything-is)). Every request, job and agent tool says for whom it runs (`services/context.ts`), and `services/access.ts` decides what that person may see and change. Each route and tool declares who may use it. Family accounts are [#41](https://github.com/oddrationale/carrel/issues/41).
+Passwords are hashed with scrypt; tokens and codes are random and stored as SHA-256 hashes. Carrel has one user today, though the data already says whose everything is (see [Whose everything is](#whose-everything-is)). Every request, job and agent tool says for whom it runs (`services/context.ts`), and `services/access.ts` decides what that person may see and change. Each route and tool declares who may use it. Family accounts are [#41](https://github.com/oddrationale/carrel/issues/41).
+
+### Sessions, devices and one-time codes
+
+`services/sign-in.ts` and `api/auth.ts`. Built on what was there rather than with Better Auth, which needs an email address for everyone, can't take over sessions stored as hashes (so it would sign everyone out), and would have needed the Android app's sign-in and the OAuth layer rebuilt.
+
+- **A session is a device.** It ends 90 days after its last use; using it renews it. The web app's cookie is renewed when the app opens. Settings → Account → Devices and password lists them and signs out one or all others.
+- **A new password** signs out every other device and voids codes that weren't used yet. Agents stay connected; they have their own list under Connections.
+- **One-time codes** (`sign_in_codes`): 12 letters and digits without look-alikes (60 random bits), written `ABCD-EFGH-JKMN`. The link is `/code#ABCD-EFGH-JKMN`: what comes after `#` is never sent to a server, and the page uses the code only when its button is pressed, so a mail or chat app that previews the link doesn't use it up. The row is deleted in the transaction that makes the session, so it works once. Today there is one kind, `recovery`, for 15 minutes; a newer one replaces it. Invitations are meant to be another kind.
+- **A new server** asks for a setup code that it prints when it starts without an account. It's kept in memory, so a restart prints another.
+- **No sign-in in addresses.** The Android app sends its session as a header. What can't send one gets a signed link (`?k=`) to one file: the reader's web view and the lock screen's cover for an hour, an audiobook's tracks for 12 hours (expo-audio's playlist sends no headers on Android; the player gets new links when they run out). A link ends with the session it was made with. The reader page takes the key off the address and sends it as the header `X-Carrel-Link`, so the book stays in the browser's cache. `?t=<session>` still works for apps from before API level 2.
+- **What is still open ends too** (`services/open-streams.ts`). Live updates, downloads, uploads and agents' streams are listed in memory with the session or connection that started them. Every 5 seconds one query looks which of those are gone, whatever ended them, and cuts the rest off.
+- **Limits.** Sign-ins: 5 a minute from an address, and 10 failed ones in 15 minutes for an account. A browser that has signed in before, and an address that a signed-in device has used in the last 7 days, are counted by themselves, so a stranger's guesses don't lock the owner out at home. Wrong setup and one-time codes: 10 a minute from an address. The current password, when changing it: 10 wrong ones in 15 minutes for a session. Addresses come from `TRUSTED_PROXIES`. The counts are in memory. Answers are the same whether or not an account or code exists.
 
 ### OAuth for MCP clients
 
@@ -221,9 +234,9 @@ Built in December 2026 as a small layer over access tokens (`services/oauth.ts`,
 ### Hardening for a public endpoint
 
 - Limits on sign-in by address and by account, and on MCP calls by token.
-- No public pages besides sign-in; the OAuth approval page needs a signed-in person.
+- No public pages besides sign-in, the page for one-time codes and the setup of a new server; the OAuth approval page needs a signed-in person.
 - Scripts only run from the server's own files (a Content-Security-Policy on every answer). Books are other people's HTML shown in frames on the same origin, so without it a script inside an EPUB could act as the owner. Interactive EPUBs that need their own scripts don't run them.
-- Changes signed with the session cookie are refused when they come from another website.
+- Changes signed with the session cookie are refused when they come from another website, and so are signing in and setting up.
 
 ## Clients
 

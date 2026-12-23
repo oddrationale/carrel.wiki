@@ -14,6 +14,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 |---|---|---|
 | (none) | before December 23, 2026 | Everything below except this section. Nothing was removed. |
 | 1 | December 23, 2026 | The version check itself, and the [removals](#removed-at-level-1) |
+| 2 | December 23, 2026 | [Devices, the password, one-time codes and links](#added-at-level-2) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -24,6 +25,27 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 2
+
+| Method & path | Returns | Why |
+|---|---|---|
+| POST `/auth/code` | `AuthResponse` | Sign in with a one-time code from the server (`{ code, newPassword?, deviceName?, kind? }`). Spaces, dashes and capitals don't matter. `newPassword` also sets a new password and signs out every other device. 400 `bad_code` for any code that doesn't work, whatever the reason. |
+| GET `/auth/devices` | `{ items: Device[] }` | Where someone is signed in: `{ id, name, kind: web\|device, current, signedInAt, lastUsedAt }`, this device first. |
+| DELETE `/auth/devices/:id` | `{ ok }` | Sign out one device. |
+| POST `/auth/sign-out-others` | `{ ok }` | Sign out every device but this one. |
+| POST `/auth/password` | `{ ok }` | `{ currentPassword, newPassword }`. Signs out every other device. 400 `wrong_password`. |
+| POST `/files/:id/link` | `{ url, expiresAt }` | An address for one file that works by itself for an hour, or until this device signs out. For the reader's web view. |
+| POST `/books/:id/cover/link` | `{ url, expiresAt }` | The same for a cover, for the lock screen. |
+| POST `/editions/:id/audio/link` | `AudioLinks` | As GET `/editions/:id/audio`, with such an address for each track, for 12 hours, and `expiresAt`. |
+
+- `POST /setup` takes `code?`, the setup code from the server's log, and `deviceName?`. A server without an account refuses a setup without
+  the right code: 400 `bad_setup_code`. (Setup was never in the Android app.)
+- `GET /me` renews the web app's cookie. A session ends 90 days after its last use, and then answers 401 as after signing out.
+- A `?k=` key for a file can also be sent as the header `X-Carrel-Link`.
+- `?t=` is only for apps from before level 2.
+- `POST /setup`, `/auth/login` and `/auth/code` answer 403 `other_site` when another website's page sends them.
+- Live updates and downloads are cut off within seconds of their sign-in ending.
 
 ### Removed at level 1
 
@@ -146,15 +168,15 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   an MCP tool. It works for an hour, for that one file (an upload link takes any number of files), and stops when its
   token is revoked.
 
-- **Auth**: `Authorization: Bearer`, the `carrel_session` cookie, or `?t=<token>` (only on GET `/files/*`,
-  `/books/:id/cover`, `/editions/*`, `/events`). Login with `kind: 'web'` (default) also sets the cookie;
+- **Auth**: `Authorization: Bearer`, the `carrel_session` cookie, a `?k=` link for one file, or, for apps from before level 2,
+  `?t=<token>` (only on GET `/files/*`, `/books/:id/cover`, `/editions/*`, `/events`). Login with `kind: 'web'` (default) also sets the cookie;
   `kind: 'device'` doesn't.
 - **Errors** are `{ error: { code, message } }`. Codes used: `invalid_request` (400, zod validation),
   `unauthorized`/`invalid_credentials` (401), `not_found` (404), `already_set_up`/`already_exists`/`job_in_progress`/`duplicate`/`last_edition`/`only_version` (409),
   `too_large` (413), `unsupported_format`/`unreadable`/`bad_index`/`bad_source`/`upload_failed` (400),
-  `rate_limited` (429, login is limited to 5/min/IP), `internal` (500).
+  `bad_code`/`bad_setup_code`/`wrong_password` (400), `rate_limited` (429, login is limited to 5/min/IP, wrong codes to 10), `internal` (500).
 - **Failed sign-ins**: after 10 failed ones for an account within 15 minutes, `POST /auth/login` answers 429
-  `too_many_failures`. A browser that has signed in to the account before is counted by itself. The answer is the
+  `too_many_failures`. A browser that has signed in to the account before, and an address a signed-in device has used lately, are counted by themselves. The answer is the
   same for an email without an account.
 - **Other websites**: a change signed with the session cookie that comes from another website's page answers 403
   `other_site`. Access tokens, signed links and the origins in `CORS_ORIGINS` aren't affected.

@@ -88,8 +88,19 @@ To redeploy, push to the branch and press **Deploy** in Dokploy, or call Dokploy
 
 ## First run
 
-1. Open `https://carrel.example.com` and create the owner account (name, email, a password of at least 10 characters).
-2. Setup adds the sources folder itself as a source called "Sources" and starts a scan (set `AUTO_SOURCE=false` to skip this). More watched folders can be added under Settings → Sources; they must be inside the sources folder.
+1. Look up the setup code in the server's log: `docker compose logs server` (or the Logs tab in Dokploy). A server without an account prints one each time it starts, so that only you can set it up.
+2. Open `https://carrel.example.com`, enter the code and create the owner account (name, email, a password of at least 10 characters).
+3. Setup adds the sources folder itself as a source called "Sources" and starts a scan (set `AUTO_SOURCE=false` to skip this). More watched folders can be added under Settings → Sources; they must be inside the sources folder.
+
+### If you can't sign in
+
+Make a one-time link on the server, from the compose project's folder:
+
+```sh
+docker compose exec server node apps/server/dist/index.js sign-in-link
+```
+
+It prints a link and a code. Open the link, or type the code under **Use a one-time code** on the sign-in page or in the Android app. The page also lets you choose a new password, which signs out your other devices. The code works once, for 15 minutes, and a newer one replaces it. Anyone who has it can sign in as you, so don't share it. In Dokploy, run the part from `node` on in the server container's terminal.
 
 ## Adding books
 
@@ -151,7 +162,9 @@ Since the update that gives decks, cards, reviews and notes their owners and eac
 3. Run `apps/server/drizzle/undo/0015.sql` from the repository on the database: `docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < apps/server/drizzle/undo/0015.sql`. It puts every schedule back on its card, with the reviews done since, in one transaction.
 4. Start the older version.
 
-It refuses, and changes nothing, once someone has cards, reviews or notes on another person's book: the older version would mix them up. Then only a backup from before the update goes back. Updating again later works as usual.
+The update after it adds a table for one-time codes (migration `0016`). An older version runs on the updated database as it is, and ignores that table. Only to go back to before `0015`, run `apps/server/drizzle/undo/0016.sql` first, the same way.
+
+The `0015` script refuses, and changes nothing, once someone has cards, reviews or notes on another person's book: the older version would mix them up. Then only a backup from before the update goes back. Updating again later works as usual.
 
 ## Keeping books in a bucket
 
@@ -203,7 +216,7 @@ A restore replaces the whole database with the backup, in one transaction: if an
 
 In Dokploy, run steps 2–4 in a terminal on the server from the compose project's folder, or stop the two services in the UI and run step 3 there.
 
-Restoring an older backup brings back the database as it was then. Books imported later are found again by the next scan, but places and cards made since are gone. Books deleted since come back if their files still exist. Files that moved to a storage bucket after the backup was made are found there again within a minute of the worker starting.
+Restoring an older backup brings back the database as it was then. Books imported later are found again by the next scan, but places and cards made since are gone. Books deleted since come back if their files still exist. So do the sign-ins and the password of that time: afterwards, sign out the devices you no longer use, and disconnect old agents. Files that moved to a storage bucket after the backup was made are found there again within a minute of the worker starting.
 
 The backup and restore are tested in CI against a real Postgres (`apps/server/test/backups.test.ts`).
 
@@ -211,7 +224,7 @@ The backup and restore are tested in CI against a real Postgres (`apps/server/te
 
 `docker compose logs -f server worker` (or the Logs tab in Dokploy). Set `LOG_LEVEL=debug` for more detail.
 
-Failed sign-ins are logged as `failed sign-in` with the caller's address, never the email or password.
+Failed sign-ins are logged as `failed sign-in` with the caller's address, never the email or password. The setup code of a server without an account is printed there too, and is worthless once the account exists.
 
 ## Android app releases
 
