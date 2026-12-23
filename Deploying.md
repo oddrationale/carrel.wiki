@@ -92,7 +92,7 @@ Wait for a published release and check that the compose file names that version 
 
 1. Look up the setup code in the server's log: `docker compose logs server` (or the Logs tab in Dokploy). A server without an account prints one each time it starts, so that only you can set it up.
 2. Open `https://carrel.example.com`, enter the code and create the owner account (name, email, a password of at least 10 characters).
-3. Setup adds the sources folder itself as a source called "Sources" and starts a scan (set `AUTO_SOURCE=false` to skip this). More watched folders can be added under Settings → Sources; they must be inside the sources folder.
+3. Setup adds the sources folder itself as a source called "Sources" and starts a scan (set `AUTO_SOURCE=false` to skip this). More watched folders can be added under Settings → Add books; they must be inside the sources folder.
 
 ### If you can't sign in
 
@@ -112,7 +112,7 @@ It prints a link and a code. Open the link, or type the code under **Use a one-t
 2. Send them the link or the code yourself, or let Carrel mail it. It works once, for 7 days. Whoever accepts it first gets the account, so send it to them alone. You can take it back until it's used.
 3. They choose a name and a password (or confirm their address, when passwords are off), and see how to get Carrel on their phone.
 
-Everyone has a library of their own, with their own places, cards, notes, statistics and connections. Nobody sees anyone else's, and books can't be shared yet. People you invite add books by uploading them in a browser. You can also give someone a source folder: put it beside your own, not inside it, and choose the person when you add it. Carrel looks for new books there as it does in yours. If your whole sources folder is one source, as setup makes it, remove that source first and add its subfolders one by one; books already in your library stay there.
+Everyone has a library of their own, with their own places, cards, notes, statistics and connections. Nobody sees anyone else's, and books can't be shared yet. Everyone, you included, can add books by choosing files in a browser (**Add books**). You can also give someone a source folder: put it beside your own, not inside it, and choose the person when you add it. Carrel looks for new books there as it does in yours. If your whole sources folder is one source, as setup makes it, remove that source first and add its subfolders one by one; books already in your library stay there.
 
 **What you can reach.** Carrel shows you nobody else's books, but whoever runs a server can always open its files, database and backups. People are told that before they accept.
 
@@ -164,13 +164,15 @@ To stop using email, remove these settings and redeploy. Passwords then work aga
 
 ## Adding books
 
-Copy books into the sources folder on the server, for example:
+In a browser, press **Add books** in the library and choose files, or drop them on that page. An upload has to reach the server within about five minutes, and a reverse proxy may allow less ([#118](https://github.com/oddrationale/carrel/issues/118)): put large audiobooks in a watched folder instead.
+
+Or copy books into the sources folder on the server, for example:
 
 ```sh
 rsync -av ~/Books/ your-server:/srv/carrel/sources/my-books/
 ```
 
-Carrel notices new files and imports them on its own; a scheduled rescan (every 30 minutes) catches anything the watcher misses, and Settings → Sources → **Scan now** scans at once. Originals are never changed: Carrel copies each book into its library volume. Ebooks (EPUB, plus PDF metadata), M4B/M4A/MP3 audiobooks and folders of MP3s are imported; Calibre folders (`metadata.opf`) and Libation folders (`[ASIN]` in the name) are understood. A Calibre `cover.jpg` is used when an ebook has no cover of its own, and adding one later gives the book its cover at the next scan. PDFs that are encrypted or have odd details are still imported, with whatever could be read. An ebook and an audiobook of the same book become one book; volumes and editions with different subtitles stay separate books. Anything Carrel is unsure about shows under **Needs a look**.
+Carrel notices new files and imports them on its own; a scheduled rescan (every 30 minutes) catches anything the watcher misses, and Settings → Add books → **Scan now** scans at once. Originals are never changed: Carrel copies each book into its library volume. Ebooks (EPUB, plus PDF metadata), M4B/M4A/MP3 audiobooks and folders of MP3s are imported; Calibre folders (`metadata.opf`) and Libation folders (`[ASIN]` in the name) are understood. A Calibre `cover.jpg` is used when an ebook has no cover of its own, and adding one later gives the book its cover at the next scan. PDFs that are encrypted or have odd details are still imported, with whatever could be read. An ebook and an audiobook of the same book become one book; volumes and editions with different subtitles stay separate books. Anything Carrel is unsure about shows under **Needs a look**.
 
 To try Carrel with a small public-domain library (Standard Ebooks EPUBs and AI-narrated audiobooks from Project Gutenberg's open audiobook collection):
 
