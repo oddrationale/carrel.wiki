@@ -23,6 +23,8 @@ mise installs the rest:
 | Python | 3.13 | Used by `scripts/fetch-samples.sh` |
 | Postgres client tools | 17.12 | `pg_dump`, `pg_restore` and `psql` for database backups and their test (no Postgres server runs from mise) |
 
+pnpm refuses package versions published less than two weeks ago, so that a compromised fresh release can't slip in: `minimumReleaseAge` in `pnpm-workspace.yaml` covers new versions and every lockfile entry, in CI and the Docker build too. For an urgent security fix, add exactly that version to `minimumReleaseAgeExclude`; the comment there says how.
+
 ## First-time setup
 
 ```sh
