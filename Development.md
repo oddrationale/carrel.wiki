@@ -206,7 +206,7 @@ In the notes are `feat` (New), `fix` (Fixed), `perf` (Faster), `revert` (Taken b
 
 If something fails, the release stays a draft and nobody gets it. Run the failed jobs again, or fix it on `main`; the fix becomes the next version. A version's image is never replaced.
 
-The workflows use GitHub's own short-lived token; there is no personal token to look after. The price is that GitHub waits for somebody to start CI on release-please's pull request, which `mise run release` does with your `gh` login. It verifies the bot branch, the version-only changes and notes, successful checks and Codex review before merging. Codex may not look at the bot's pull request by itself: if the command stops for a missing review, comment `@codex review` on it once, handle what comes back, and run the command again. The first release took about 20 minutes from there to publication.
+The workflows use GitHub's own short-lived token; there is no personal token to look after. The price is that GitHub waits for somebody to start CI on release-please's pull request, which `mise run release` does with your `gh` login. It verifies the bot branch, the version-only changes and notes, successful checks and Codex review before merging. Codex doesn't look at the bot's pull request by itself, so the command asks it, once for each commit, and waits up to 20 minutes. If it stops because of the review, handle what came back and run the command again. If an open release pull request isn't what it expects, it stops and says what is different. The first release took about 20 minutes from there to publication.
 
 **Release → Run workflow** by hand is a dry run: it builds both, keeps a test APK with a disposable key and publishes nothing. That APK cannot update an installed release.
 
