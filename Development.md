@@ -102,6 +102,7 @@ The scripts use Docker when it works without sudo and Podman otherwise; set `CON
 | `worktree` | Get a fresh git worktree ready: JS dependencies, built packages and web app, test browser |
 | `worktree:info`, `worktree:clean` | Show, or remove, what this worktree has outside git: ports, dev database and `data/` |
 | `samples` | Download a small public-domain sample library into `data/sources` (`SAMPLES_SMALL=0` for all of it) |
+| `rehearse:owners` | Try the migration that gives books owners on a copy of a backup: `-- backup.dump`, or `-- --made-up 400` for a made-up library. Compares all data, and all the owner can read, before and after; `--times` measures too |
 | `dev` | Run the server and worker on http://localhost:3000 against the dev database |
 | `dev:web` | Run the web app's Vite dev server (proxies the API to :3000; start `mise run dev` too) |
 | `db`, `db:down`, `db:reset`, `db:psql` | Manage the dev Postgres container (see above) |
@@ -147,7 +148,7 @@ mise run test
 
 This builds the shared packages, then runs every package's tests at the same time (about 20 s). The reader's browser tests remember a pass until something they use changes; `mise run test:fresh` runs them all again. They open two public-domain books, downloaded once into `~/.cache/carrel/test-books`.
 
-- **Server** (`apps/server`): Vitest through `vp test run`. The API test starts a throwaway Postgres container, so Docker or Podman must be available. The migration tests start from older schemas, and a backup made with an older one is restored and brought up to date. A new route or agent tool needs a declaration (`needs`, or `readTool`, `writeTool`, `ownerTool`) and a sample in `test/access-samples.ts`, or the tests fail.
+- **Server** (`apps/server`): Vitest through `vp test run`. The API test starts a throwaway Postgres container, so Docker or Podman must be available. The migration tests start from older schemas, and a backup made with an older one is restored and brought up to date. A new route or agent tool needs a declaration (`needs`, or `readTool`, `writeTool`, `ownerTool`) and a sample in `test/access-samples.ts`, or the tests fail. Those samples are asked by, and about, three people with a library each (`test/access-three.test.ts`, `test/access-own.test.ts`), and by someone who has none (`test/access.test.ts`); `test/access-shared.test.ts` has a book that two people read. A new table needs a line in `WHOSE` (`test/access-world.ts`) that says whose its rows are.
 - **Reader** (`packages/reader`): rendering, read-along, pages, books that try to do more than be read, and chapters that are still loading while the page changes size, in headless Chromium and with the server's own content policy (installed by `mise run setup:browser`).
 - **API client** (`packages/client`): Vitest for the version check, against made-up answers.
 - **Admin CLI** (`apps/admin`): Vitest against a fake server; no network. One test runs headless Chromium behind the live check's guard, and shows that saves made while a tab closes don't get through.

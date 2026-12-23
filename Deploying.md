@@ -127,6 +127,8 @@ docker compose up -d --build
 
 (In Dokploy, press Deploy.) Database migrations run when the server starts; the worker waits for them.
 
+Run the same version of the server and the worker, and update when nothing is being imported: an older worker can't add books once the server has updated the database.
+
 **The apps.** A web page left open during an update asks to be reloaded. The Android app and the server check that they fit together: if an update of the server no longer works with an app, the app says "Please update Carrel" and what to do. If you publish the app yourself, publish it before such an update, so phones can update first.
 
 ### Updating to the version of December 23, 2026

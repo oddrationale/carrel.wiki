@@ -92,21 +92,31 @@ Postgres and the library files are all the state there is. The schema is in `app
 
 | Area | Tables |
 |---|---|
-| Catalog | `books`, `authors`, `book_authors`, `editions`, `files`, `shelves`, `shelf_books` |
+| Catalog | `books`, `authors`, `book_authors`, `editions`, `files`, `shelves`, `shelf_books`, `user_books` (which edition opens, per person) |
 | Import | `sources`, `source_files`, `needs_look` |
 | Text | `text_segments`: one row per paragraph of an ebook, or line of a transcript |
 | Made from books | `derived_items`, `derived_versions` |
-| Reading | `progress`: one row per edition |
+| Reading | `progress`: one row per person and edition |
 | Study | `decks`, `cards`, `card_reviews` |
-| People and agents | `users`, `sessions`, `access_tokens`, `token_activity`, `oauth_codes`, `oauth_tokens` |
+| People and agents | `users`, `user_settings`, `sessions`, `access_tokens`, `token_activity`, `oauth_codes`, `oauth_tokens` |
 | System | `settings`, `jobs`, `backups`, `removed_objects` |
+
+### Whose everything is
+
+Every book has an owner (`books.owner_id`), and so do places, shelves, personal settings, source folders and what needs a look (`user_id`). An edition came with its book unless `editions.added_by` says that someone else added it. `books.shared_at`, and `shared_at` and `hidden_at` on editions added by someone else, are for sharing; nothing sets them yet, so everything is private. Transcripts and read-along are seen by whoever sees every edition they were made from. Decks, cards, reviews and notes don't have an owner of their own yet: they are the book owner's.
+
+`users.role` says who runs the server (`owner`, exactly one: the first account). It decides who may manage source folders, backups and storage, and says nothing about whose books someone sees.
+
+A scan adds what it finds to the library of whoever the source folder belongs to, and compares it only with that person's own books.
+
+All rules are in `services/access.ts`, table by table.
 
 ### Editions, provenance and derived content
 
 Built in the library-model stage ([#56](https://github.com/oddrationale/carrel/issues/56)); the endpoints are on [API changes](API-changes).
 
 - **Provenance.** Editions, files (chapter audio) and derived versions carry one JSON structure: `madeBy` (`import`, `owner` or `librarian`; the last is what Carrel's own narration and the librarian recorded before they were removed, shown as "Made by Carrel"), and optionally `agent` (such as "Claude Code"), `service`, `provider`, `model`, `voice`, `voiceName`, `costUsd` and `note`. Something is AI-made when `model` or `agent` is set. Editions also record `source_edition_id` (the ebook a narration was read from).
-- **Several editions of a kind.** A book can hold several EPUBs and several audiobooks (a bought recording and AI narrations). `books.preferred_ebook_id` / `preferred_audiobook_id` hold the owner's pick; without one, Read and Listen open the edition with the most recent place, else the first EPUB, else a recorded audiobook, else the newest AI narration. Only openable editions count. `editions.extent` says whether an edition is the `full` book, an `excerpt` (one chapter read aloud), an `adaptation` (a plain-English or Cliff Notes version) or a `companion` (a workbook or guide that goes with it). Places in the last three don't line up with the book, so they don't count towards the furthest place, the book's progress or the "you listened further" jump, and they open by default only when there is nothing else of that kind; an edition made from an adaptation is one too. Removing an edition deletes its library files, places and derived content, marks its source file `removed` so a scan doesn't import it again, and is refused for a book's last edition or while a job runs. Books can be joined (`services/move-editions.ts`): the editions move with their files, places, cards and notes, and `editions.was_book` keeps what each was (title, authors, details, cover), so it can be made a book of its own again.
+- **Several editions of a kind.** A book can hold several EPUBs and several audiobooks (a bought recording and AI narrations). `user_books` holds each person's pick; without one, Read and Listen open the edition with the most recent place, else the first EPUB, else a recorded audiobook, else the newest AI narration. Only openable editions count. `editions.extent` says whether an edition is the `full` book, an `excerpt` (one chapter read aloud), an `adaptation` (a plain-English or Cliff Notes version) or a `companion` (a workbook or guide that goes with it). Places in the last three don't line up with the book, so they don't count towards the furthest place, the book's progress or the "you listened further" jump, and they open by default only when there is nothing else of that kind; an edition made from an adaptation is one too. Removing an edition deletes its library files, places and derived content, marks its source file `removed` so a scan doesn't import it again, and is refused for the last edition that came with the book or while a job runs. Books can be joined (`services/move-editions.ts`): the editions move with their files, places, cards and notes, and `editions.was_book` keeps what each was (title, authors, details, cover), so it can be made a book of its own again.
 - **Chapter audio.** An audiobook added with `chapterAudio` keeps one file per chapter, so an agent (or the owner) can redo a single chapter. Replaced files get `replaced_at` and stay on disk until removed; the edition's `version` goes up. Read-along spans, transcript lines and listening places are moved to the new timeline as new versions; those inside replaced chapters are dropped.
 - **Derived content.** `derived_items` (book, kind, title, scope, source editions, `reaches`) and `derived_versions` (version number, provenance, format, inline body or a file under `<book>/derived/<item>-v<n>.<ext>`). Every regeneration is a new version; old ones are kept until removed. Kinds are open-ended (`summary`, `chapter_notes`, `study_guide`, …); two have fixed shapes: `read_along` (sources: the audiobook and the ebook; body `{ granularity, coverage, spans }`; this replaced the `alignments` tables) and `transcript` (scope: the audiobook; body `{ language?, segments }`). The newest transcript is indexed into `text_segments` with `start_ms`, so search can return audio hits (`?transcripts=true`). `reaches` (0–1) lets clients hide an item past the reader's furthest place.
 - **Uploads.** Files come in through `POST /uploads` (the raw body is streamed to `LIBRARY_DIR/.carrel-uploads` with its SHA-256), then a JSON call refers to the upload id. The trash-cleanup job deletes uploads older than a day.
@@ -191,7 +201,7 @@ At `/mcp`, over Streamable HTTP, for clients on the 2025 protocol versions and o
 | Claude, ChatGPT, Claude Code and Codex | OAuth 2.1; the owner approves each connection and chooses read or read and write |
 | Scripts, and agents that can't sign in | Access tokens, read or read and write, made in Settings → Connections |
 
-Passwords are hashed with scrypt; tokens are random and stored as SHA-256 hashes. Carrel has one user today. Every request, job and agent tool already says for whom it runs (`services/context.ts`), and `services/access.ts` decides what that person may see and change. Each route and tool declares who may use it. Family accounts are [#41](https://github.com/oddrationale/carrel/issues/41).
+Passwords are hashed with scrypt; tokens are random and stored as SHA-256 hashes. Carrel has one user today, though the data already says whose everything is (see [Whose everything is](#whose-everything-is)). Every request, job and agent tool says for whom it runs (`services/context.ts`), and `services/access.ts` decides what that person may see and change. Each route and tool declares who may use it. Family accounts are [#41](https://github.com/oddrationale/carrel/issues/41).
 
 ### OAuth for MCP clients
 
