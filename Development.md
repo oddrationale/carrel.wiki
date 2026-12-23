@@ -219,10 +219,10 @@ Keep the release key only in the `signing` environment, restricted to the `main`
 1. The checkout is exactly a published release, and its image is on GHCR, unchanged and public.
 2. It says what changes. New required settings stop it.
 3. If the database changes, it rehearses that on the newest backup (`mise run rehearse`).
-4. It waits until no job runs, and stays clear of scans and the daily backup.
-5. A backup, downloaded.
+4. It waits until no job and no backup runs, and until the newest backup's copy is in the bucket, if you have one. There are no fixed times: a release can go live at any time of the day.
+5. A backup, downloaded. If a job ran meanwhile, it makes another one.
 6. It moves the branch `live` to the release's commit and calls the deploy webhook. The hosting platform follows that branch, where `docker-compose.yml` names exactly this version's image.
-7. The server says it is the new version. A second backup shows that the worker runs, and every row is compared with the first.
+7. The server says it is the new version. A second backup shows that the worker runs, and every row is compared with the first. Books that were added and places that moved on meanwhile are listed, and don't stop it. If a row is gone, or changed that shouldn't have, it stops and names what else ran: look at what that did, then run it again with `--accept=<table>`.
 8. `mise run check:live`.
 9. If the app changed and its fingerprint didn't: the over-the-air update, and a look at whether phones are offered it.
 
@@ -368,7 +368,7 @@ CARREL_DEPLOY_WEBHOOK=https://dokploy.example.com/api/deploy/compose/<token>
 
 The platform has to follow the branch `live`; see [Deploying](Deploying#releases-from-your-own-fork). On **Dokploy** the URL is on the app's **Deployments** tab, and only works while **Autodeploy** is on. Moving the branch deploys nothing by itself, unless something else calls the webhook. Other platforms with a webhook that accepts a GitHub-style push work the same way.
 
-`mise run deploy` deploys what `live` says once more, for example after changing a setting. It refuses while jobs run (`-- --force`), and waits until the server is back (`-- --no-wait`).
+`mise run deploy` deploys what `live` says once more, for example after changing a setting. It refuses while a job or a backup runs (`-- --force`), and waits until the server is back (`-- --no-wait`).
 
 ## Building the Android app
 

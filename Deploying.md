@@ -45,7 +45,8 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | `POSTGRES_PASSWORD` | Yes | Database password. `POSTGRES_USER` and `POSTGRES_DB` default to `carrel`. |
 | `SOURCES_PATH` | No | A host folder to watch for books, e.g. `/srv/carrel/sources`. A host path makes it a bind mount; without it, a named volume is used. |
 | `TZ` | No | Time zone for the backup and scan schedules, and for the study day of someone whose devices haven't said where they are yet. Everyone else's study day turns at midnight in their own time zone (Settings → Study). Default `UTC`. |
-| `WATCH_POLLING` | No | `true` if new files in the sources folder aren't noticed (network shares, some Docker setups). |
+| `WATCH_POLLING` | No | `true` if new files in the sources folder aren't noticed (network shares, some Docker setups). Carrel then looks at every file every 10 to 30 seconds. |
+| `SCAN_CRON` | No | When the worker looks through the whole sources folder for anything that wasn't noticed, as a cron in `TZ`. Default `0 5 * * *` (05:00 every day). See [Adding books](#adding-books). |
 | `LOG_LEVEL` | No | `debug`, `info` (default), `warn` or `error`. |
 | `BACKUP_CRON` | No | When the worker backs up the database, as a cron in `TZ`. Default `0 3 * * *` (03:00 every day); `off` turns automatic backups off. See [Backups](#backups). |
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` | No | How many daily and weekly backups to keep. Default 7 and 4. |
@@ -54,7 +55,7 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | `TRASH_DAYS` | No | Days a deleted book stays in the trash before it's deleted for good. Default 30; `0` keeps it until you empty the trash. |
 | `UPLOAD_MAX_MB` | No | Largest file the apps and AI agents can upload (an edition, chapter audio, a summary file), in MB. Default 4096. Unfinished uploads wait in the library volume (`.carrel-uploads`, or `UPLOAD_DIR`) and are deleted after a day. The web app sends large files in short pieces, so a reverse proxy needs no longer time limit and no larger body limit for it ([Adding books](#adding-books)). |
 
-Other settings the server reads (`SCAN_CRON`, default every 30 minutes; `AUTO_SOURCE`; `CORS_ORIGINS`; `SKILLS_DIR`, a folder of skills to offer agents instead of the ones in the image; and more) are listed at the bottom of `.env.example`. To pass one that the compose file doesn't list, add it to the `environment` of both `server` and `worker` in a `docker-compose.override.yml`.
+Other settings the server reads (`AUTO_SOURCE`; `CORS_ORIGINS`; `SKILLS_DIR`, a folder of skills to offer agents instead of the ones in the image; and more) are listed at the bottom of `.env.example`. To pass one that the compose file doesn't list, add it to the `environment` of both `server` and `worker` in a `docker-compose.override.yml`.
 
 ## Option 1: Docker Compose
 
@@ -176,7 +177,7 @@ Or copy books into the sources folder on the server, for example:
 rsync -av ~/Books/ your-server:/srv/carrel/sources/my-books/
 ```
 
-Carrel notices new files and imports them on its own; a scheduled rescan (every 30 minutes) catches anything the watcher misses, and Settings → Add books → **Scan now** scans at once. Originals are never changed: Carrel copies each book into its library volume. Ebooks (EPUB, plus PDF metadata), M4B/M4A/MP3 audiobooks and folders of MP3s are imported; Calibre folders (`metadata.opf`) and Libation folders (`[ASIN]` in the name) are understood. A Calibre `cover.jpg` is used when an ebook has no cover of its own, and adding one later gives the book its cover at the next scan. PDFs that are encrypted or have odd details are still imported, with whatever could be read. An ebook and an audiobook of the same book become one book; volumes and editions with different subtitles stay separate books. Anything Carrel is unsure about shows under **Needs a look**.
+Carrel notices new files and imports them on its own; a scan every night at 05:00 catches anything the watcher missed, and Settings → Add books → **Scan now** scans at once. On a network drive, or wherever new files aren't noticed, set `WATCH_POLLING=true`; or, when that is too much work for a slow drive, scan more often, for example every half hour with `SCAN_CRON=*/30 * * * *`. Originals are never changed: Carrel copies each book into its library volume. Ebooks (EPUB, plus PDF metadata), M4B/M4A/MP3 audiobooks and folders of MP3s are imported; Calibre folders (`metadata.opf`) and Libation folders (`[ASIN]` in the name) are understood. A Calibre `cover.jpg` is used when an ebook has no cover of its own, and adding one later gives the book its cover at the next scan. PDFs that are encrypted or have odd details are still imported, with whatever could be read. An ebook and an audiobook of the same book become one book; volumes and editions with different subtitles stay separate books. Anything Carrel is unsure about shows under **Needs a look**.
 
 To try Carrel with a small public-domain library (Standard Ebooks EPUBs and AI-narrated audiobooks from Project Gutenberg's open audiobook collection):
 

@@ -80,7 +80,7 @@ One codebase runs as two processes from the same image; the command picks the ro
 
 - **Services.** Behaviour lives in plain functions in `apps/server/src/services`. The REST API (`src/api`) and the MCP tools (`src/mcp`) are both built on them. The tools are written by hand, sized for a model, and leave out settings, sign-in and removals on purpose.
 - **The server** answers requests, streams files with HTTP range requests and conditional requests, and serves the built web app and the reader page. It queues long work instead of doing it.
-- **The worker** scans the source folders (when files change, and on a schedule), imports what it finds, adds large uploads, makes backups, empties old trash, deletes unused uploads, and moves book files to a bucket when one is set up.
+- **The worker** scans the source folders (when files change, and once a night for what that missed), imports what it finds, adds large uploads, makes backups, empties old trash, deletes unused uploads, and moves book files to a bucket when one is set up.
 - **Jobs** are rows in `jobs`, which the apps show. pg-boss does the queueing, the schedules and the retries.
 - **Live updates** go to the apps as server-sent events (`GET /events`), carried between the processes by Postgres `LISTEN`/`NOTIFY`.
 
