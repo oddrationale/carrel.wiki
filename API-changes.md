@@ -57,6 +57,9 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
 
 ### The librarian and its chats
 
+Unless the server has `LIBRARIAN=true`, `/librarian/*` and `/chats*` answer 404, and `settings.librarian` says
+`available: false` and `keySet: false`.
+
 They need a signed-in user (not an access token). While the librarian is off, starting a reply answers 400 `librarian_off`.
 
 | Method & path | Returns | Why |
@@ -139,6 +142,11 @@ A reply goes on when nobody listens. The stream has the events `metadata`, `valu
   `unauthorized`/`invalid_credentials` (401), `not_found` (404), `already_set_up`/`already_exists`/`job_in_progress`/`duplicate`/`last_edition`/`only_version` (409),
   `too_large` (413), `unsupported_format`/`unreadable`/`bad_index`/`bad_source`/`upload_failed` (400),
   `rate_limited` (429, login is limited to 5/min/IP), `internal` (500).
+- **Failed sign-ins**: after 10 failed ones for an account within 15 minutes, `POST /auth/login` answers 429
+  `too_many_failures`. A browser that has signed in to the account before is counted by itself. The answer is the
+  same for an email without an account.
+- **Other websites**: a change signed with the session cookie that comes from another website's page answers 403
+  `other_site`. Access tokens, signed links and the origins in `CORS_ORIGINS` aren't affected.
 - **First run**: `POST /setup` also adds `SOURCES_DIR` itself as a source labelled "Sources" and starts a scan
   (turn off with `AUTO_SOURCE=false`).
 - **hrefs** (TOC items, search passages, locators made by the server) are paths inside the EPUB zip, e.g.

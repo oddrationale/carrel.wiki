@@ -40,7 +40,8 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | Variable | Required | What it does |
 |---|---|---|
 | `PUBLIC_URL` | Yes | The address people use, e.g. `https://carrel.example.com`. An `https://` URL turns on Secure cookies and HSTS. |
-| `SESSION_SECRET` | Yes | A long random string, e.g. from `openssl rand -hex 32`. Keep it stable: it signs the file links agents use and encrypts the OpenRouter key saved in Settings; both stop working when it changes. |
+| `SESSION_SECRET` | Yes | A long random string, e.g. from `openssl rand -hex 32`. Keep it stable: it signs the file links agents use and encrypts the OpenRouter key saved in Settings; both stop working when it changes. Carrel doesn't start with the example value and warns about one shorter than 32 characters. Changing it keeps your library and sign-ins. |
+| `TRUSTED_PROXIES` | No | How many reverse proxies are in front of Carrel, so that limits on sign-ins count the caller's own address. Default 1. Use `0` when Carrel is reached directly, and `2` behind a CDN plus a proxy, if the proxy is set to trust the CDN's addresses. |
 | `POSTGRES_PASSWORD` | Yes | Database password. `POSTGRES_USER` and `POSTGRES_DB` default to `carrel`. |
 | `SOURCES_PATH` | No | A host folder to watch for books, e.g. `/srv/carrel/sources`. A host path makes it a bind mount; without it, a named volume is used. |
 | `TZ` | No | Time zone for "today" in study stats and the new-cards-a-day limit. Default `UTC`. |
@@ -201,6 +202,8 @@ The backup and restore are tested in CI against a real Postgres (`apps/server/te
 ## Logs
 
 `docker compose logs -f server worker agent` (or the Logs tab in Dokploy). Set `LOG_LEVEL=debug` for more detail.
+
+Failed sign-ins are logged as `failed sign-in` with the caller's address, never the email or password.
 
 ## Android app releases
 
