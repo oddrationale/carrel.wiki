@@ -58,6 +58,20 @@ Open http://localhost:3000 and create the owner account. Local overrides (for ex
 
 `mise run dev:web` serves the web app at http://localhost:5173 with hot reload and proxies `/api`, `/reader` and `/healthz` to the server on port 3000 (set `CARREL_SERVER` to point it elsewhere). Run `mise run dev` alongside it.
 
+### Several worktrees at once
+
+```sh
+git worktree add ../carrel-my-change -b my-change && cd ../carrel-my-change
+mise trust && mise run worktree      # once: dependencies, builds, test browser
+mise run worktree:info               # this checkout's ports, database and data folder
+mise run worktree:clean              # before `git worktree remove`
+mise run worktree:clean -- --gone    # leftovers of worktrees already deleted
+```
+
+The main checkout uses ports 3000 and 5173 and the `carrel-dev-pg` container on 55432. Each worktree gets a slot from 1 to 99, picked from its path: the server is on `4000 + 10 × slot` and the web app on the next port. Its database is in `carrel-worktrees-pg` (port 55431), which all worktrees share. `worktree:clean` deletes the worktree's database and `data/` folder, and refuses to run in the main checkout.
+
+Browsers share cookies between ports, so signing in to one `localhost` server signs you out of another. Open `http://<any-name>.localhost:<port>` to keep them apart.
+
 ### The dev database
 
 | Task | What it does |
@@ -66,6 +80,8 @@ Open http://localhost:3000 and create the owner account. Local overrides (for ex
 | `mise run db:down` | Stop it |
 | `mise run db:reset` | Delete and recreate the dev database |
 | `mise run db:psql` | Open `psql` in it |
+
+This table describes the main checkout. In a git worktree the same tasks act on that worktree's own database, and `db:down` leaves the shared container running while another worktree uses it.
 
 The scripts use Docker when it works without sudo and Podman otherwise; set `CONTAINER_RUNTIME` to choose.
 
@@ -79,6 +95,8 @@ The scripts use Docker when it works without sudo and Podman otherwise; set `CON
 | `setup:js` | Install JS dependencies and build the shared workspace packages |
 | `setup:browser` | Download the headless Chromium used by the reader test and web screenshots |
 | `setup:android` | Install the Android SDK packages and the `carrel-test` emulator (into mise's `ANDROID_HOME`); `WITH_EMULATOR=0` skips the emulator |
+| `worktree` | Get a fresh git worktree ready: JS dependencies, built packages and web app, test browser |
+| `worktree:info`, `worktree:clean` | Show, or remove, what this worktree has outside git: ports, dev database and `data/` |
 | `samples` | Download a small public-domain sample library into `data/sources` (`SAMPLES_SMALL=0` for all of it) |
 | `dev` | Run the server and worker on http://localhost:3000 against the dev database |
 | `dev:web` | Run the web app's Vite dev server (proxies the API to :3000; start `mise run dev` too) |
@@ -89,9 +107,11 @@ The scripts use Docker when it works without sudo and Podman otherwise; set `CON
 | `typecheck` | Build the shared packages, then run `tsc` in every package and app |
 | `build` | Build every package and app (except the APK), dependencies first; cached by `vp` |
 | `test` | Run the tests (the server's API test starts a throwaway Postgres container) |
+| `test:fresh` | The same, without reusing remembered passes of the reader's browser tests |
 | `image` | Build the server Docker image (tagged `carrel`) |
 | `emulator` | Start a headless Android test emulator (`carrel-test`); add `-- --window` for a window |
 | `emulator:ui` | Read or tap the app on the emulator over adb (see [Android emulator](#android-emulator)) |
+| `emulator:take`, `emulator:release` | Reserve the one emulator for this checkout, or let others use it |
 | `admin` | Check a running server's settings, access tokens and jobs (see [Checking a running server](#checking-a-running-server)) |
 | `apk` | Build the release-signed APK locally into `dist-apk/` |
 | `apk:eas` | Build the release APK on Expo Build (EAS) and download it to `dist-apk/`; `-- preview` for the preview profile |
@@ -118,10 +138,10 @@ Workspace format and lint settings live in the root `vite.config.ts`; package `v
 mise run test
 ```
 
-This builds the shared packages, then runs each package's `test` script:
+This builds the shared packages, then runs every package's tests at the same time (about 20 s). The reader's browser tests remember a pass until something they use changes; `mise run test:fresh` runs them all again. They open two public-domain books, downloaded once into `~/.cache/carrel/test-books`.
 
 - **Server** (`apps/server`): Vitest through `vp test run`. The API test starts a throwaway Postgres container, so Docker or Podman must be available. AI providers are mocked; no test makes a paid call.
-- **Reader** (`packages/reader`): render and read-along tests in headless Chromium (installed by `mise run setup:browser`).
+- **Reader** (`packages/reader`): rendering, read-along, pages, and books that try to do more than be read, in headless Chromium and with the server's own content policy (installed by `mise run setup:browser`).
 - **API client** (`packages/client`): Vitest for the librarian's chat session, against made-up streams.
 - **Admin CLI** (`apps/admin`): Vitest against a fake server; no network.
 
@@ -129,7 +149,7 @@ This builds the shared packages, then runs each package's `test` script:
 
 GitHub Actions runs two workflows from `.github/workflows/`:
 
-- **CI** (`ci.yml`) on every pull request and push to `main`: installs the tools from `mise.toml` (without Java and the Android SDK), builds the shared packages, then runs `mise run check`, `mise run typecheck` and `mise run test`. The API test uses the runner's Docker for Postgres.
+- **CI** (`ci.yml`) on every pull request and push to `main` runs two jobs: `check` (format, lint, types) and `test`. Chromium and the test books are cached between runs, and the API test uses the runner's Docker for Postgres.
 - **Release** (`release.yml`) on a version tag such as `v0.4.0`:
   - builds the server image for amd64 and arm64 and pushes it to `ghcr.io/oddrationale/carrel` with the tags `0.4.0`, `0.4` and `latest` (the image reports the version through `CARREL_VERSION`);
   - builds the Android APK signed with the release key;
@@ -163,6 +183,8 @@ mise run emulator -- --window
 This starts `carrel-test`, a Pixel 7 emulator on an Android 15 (API 35) Google APIs x86_64 image, creating it first if needed. It needs KVM (`/dev/kvm`).
 
 From the emulator, your machine's `localhost` is `10.0.2.2`, so connect the app to `http://10.0.2.2:3000` while `mise run dev` is running. Release builds allow plain HTTP only to `10.0.2.2` and `localhost`; every other server must use HTTPS.
+
+There is one emulator per machine. `mise run emulator` and `mise run emulator:ui` reserve it for your checkout until 20 minutes after the last use, and fail while another checkout has it. Run `mise run emulator:take` before using `adb` directly, and `mise run emulator:release` when you are done. In a worktree, connect the app to `http://10.0.2.2:<server port>`. Run one local APK build at a time.
 
 To read or drive the app on the emulator (or a phone connected with adb) from the terminal, for example while testing a change:
 
