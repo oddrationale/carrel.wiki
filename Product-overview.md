@@ -8,13 +8,9 @@ Carrel is a self-hosted home for every book you own, in text or audio. It works 
 
 It treats a book as one thing, whatever form it comes in. When you own the ebook and the audiobook of the same title, Carrel knows they belong together. You can switch between reading and listening without losing your place, or follow the text while the narration plays.
 
-> **How AI works in Carrel:** agents use the library as a tool through Carrel's MCP server: outside agents such as Claude and Claude Code, or the built-in librarian, which is off until you add your own key and turn it on. The library app itself does no AI work. See [AI agent](AI-agent).
+> **How AI works in Carrel:** agents you already use, such as Claude, ChatGPT, Claude Code and Codex, work with the library through Carrel's MCP server. The library app itself does no AI work. A built-in librarian and built-in audiobook narration existed for a while in December 2026 and were taken out. See [AI agent](AI-agent).
 
-AI is built in, in three ways:
-
-- **A librarian** you can ask about the book you're in, or about your whole library.
-- **Conversion tools** that make what's missing: an audiobook from an ebook, an EPUB from a PDF, read-along sync from a matching pair.
-- **An MCP endpoint**, so Claude and other AI tools can search and quote your library, including the full text.
+Agents can search and quote the library, including the full text, make flashcards and notes, and make what's missing, such as an audiobook from an ebook or read-along sync for a matching pair.
 
 Around that sit the study features serious reading needs: highlights, notes and spaced-repetition flashcards. The mobile apps can download books for offline use.
 
@@ -31,11 +27,8 @@ The first build (December 2026) covers:
 - Read-along on the web and Android, for audiobooks that have sync data.
 - Several ebooks and audiobooks per book, chapter audio, summaries and notes with versions, a trash and scheduled backups.
 - An MCP server for outside agents such as Claude, ChatGPT, Claude Code and Codex, which sign in from its address (or use an access token), a list of what agents changed, and skills for flashcards, chapter notes, narration, transcription and read-along sync.
-- The librarian, on the web and Android: questions about a book or the library with cited answers, no spoilers past your place, flashcards, notes, a memory, and any OpenRouter model with your own key. Off until you turn it on.
 
-An earlier build narrated audiobooks itself; that is now a skill for outside agents.
-
-The rest of this page is the full design. Features not built yet are tracked as [GitHub issues](https://github.com/oddrationale/carrel/issues). See the [First build plan](First-build-plan) and [Narration and read-along](Narration-and-read-along) for exactly what was built.
+The rest of this page is the full design, from before AI work moved to outside agents: where it describes the librarian, AI settings, cost ceilings or jobs that Carrel runs itself, [AI agent](AI-agent) describes what is true today. Features not built yet are tracked as [GitHub issues](https://github.com/oddrationale/carrel/issues). See the [First build plan](First-build-plan) and [Narration and read-along](Narration-and-read-along) for exactly what was built.
 
 ## Goals and principles
 
@@ -381,7 +374,7 @@ Scheduling uses FSRS, aiming for 90% recall by default and tuning itself to your
 
 ## AI librarian
 
-> On hold and hidden by default since 2026-12-22 (see [AI agent](AI-agent)). Built in December 2026 for the most part; how it works is on [AI agent](AI-agent#the-built-in-librarian). Not built yet: asking from a selected passage or the player, highlights, voice, saving an answer as a note with one tap, and starting conversions. There is no monthly limit: the key's own credit limit caps the cost.
+> Taken out on December 23, 2026 (see [AI agent](AI-agent#the-built-in-librarian)). This section is the original design.
 
 The librarian is an assistant inside the app that knows your library and where you are in it. It answers from the books themselves and cites the passages it used, each a link back to the text or audio.
 

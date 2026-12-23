@@ -1,6 +1,6 @@
 # Development
 
-How to work on Carrel's code: set up the toolchain, run the server and apps locally, test, and build the Android app. For how the code is organized, see [Technical design](Technical-design#repository-ci-and-releases).
+How to work on Carrel's code: set up the toolchain, run the server and apps locally, test, and build the Android app. For how the code is organized, see [Technical design](Technical-design#repository).
 
 ## Prerequisites
 
@@ -48,7 +48,7 @@ mise run dev                 # Postgres container + server and worker on http://
 mise run dev:web             # optional: Vite dev server for the web app with hot reload
 ```
 
-`mise run dev` starts the dev database, then runs the server and the worker in one watching process against it (with `LIBRARIAN=true mise run dev`, the librarian's service too), with:
+`mise run dev` starts the dev database, then runs the server and the worker in one watching process against it, with:
 
 - the database at `postgres://carrel:carrel@localhost:55432/carrel`;
 - `PUBLIC_URL=http://localhost:3000` and a dev-only session secret;
@@ -144,9 +144,9 @@ mise run test
 
 This builds the shared packages, then runs every package's tests at the same time (about 20 s). The reader's browser tests remember a pass until something they use changes; `mise run test:fresh` runs them all again. They open two public-domain books, downloaded once into `~/.cache/carrel/test-books`.
 
-- **Server** (`apps/server`): Vitest through `vp test run`. The API test starts a throwaway Postgres container, so Docker or Podman must be available. AI providers are mocked; no test makes a paid call.
+- **Server** (`apps/server`): Vitest through `vp test run`. The API test starts a throwaway Postgres container, so Docker or Podman must be available. The migration tests start from older schemas, and a backup made with an older one is restored and brought up to date.
 - **Reader** (`packages/reader`): rendering, read-along, pages, and books that try to do more than be read, in headless Chromium and with the server's own content policy (installed by `mise run setup:browser`).
-- **API client** (`packages/client`): Vitest for the librarian's chat session, against made-up streams.
+- **API client** (`packages/client`): Vitest for the version check, against made-up answers.
 - **Admin CLI** (`apps/admin`): Vitest against a fake server; no network.
 
 ## CI and releases
@@ -172,6 +172,14 @@ The APK's own version comes from `apps/mobile/package.json` and `versionCode` in
 The release key lives in four repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. They hold the same key as `carrel-release.keystore` in the Carrel config folder, so release APKs update apps installed from local or EAS builds. Forks don't get these secrets; a fork's release builds need its own key.
 
 The first push to GHCR creates the package as private. Make it public once under the package's settings on GitHub so self-hosters can pull it without logging in.
+
+## Changing the API
+
+- Add fields and endpoints in `packages/shared`, raise `API_LEVEL` in `packages/shared/src/version.ts` by one, and add a row to [API changes](API-changes#api-levels).
+- **To remove or rename something**, publish an app that no longer needs it first. Once phones have it, raise `MIN_APP_API_LEVEL` to that app's level and remove the thing in the same release. Apps below it show "Please update Carrel".
+- Before raising it, make sure there is an app to update to: an over-the-air update for the current native fingerprint, and an APK on the [releases page](https://github.com/oddrationale/carrel/releases/latest), where the app sends people when it can't update itself.
+- **To see that screen**, set `MIN_APP_API_LEVEL` higher than the app's level in a dev server and open the app.
+- Changing the messages between the reader page and the app has a number of its own, `MESSAGES_VERSION` in `packages/reader/src/standalone.ts`. See the README there.
 
 ## Docker image
 
@@ -215,7 +223,6 @@ mise run admin -- books thousand   # books matching a search, with their ids
 mise run admin -- book 4a2f7c31    # a book's editions, read-along pairing and active jobs
 mise run admin -- storage          # where the book files are, and free disk space
 mise run admin -- tokens           # access tokens for agents, and what they changed lately
-mise run admin -- spending         # what Carrel's own narration cost this month (history)
 mise run admin -- backups          # database backups, the schedule and off-server copies
 mise run admin -- backup           # make a backup now, wait and download it to <config dir>/backups (--latest, --out=<dir>)
 mise run admin -- trash            # books in the trash

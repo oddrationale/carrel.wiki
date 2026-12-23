@@ -1,9 +1,43 @@
 # API changes
 
-Additive changes to the API contract in the [First build plan](First-build-plan#api-contract). Everything is in `packages/shared`
-(zod schemas + types) and in the live spec at `GET /api/openapi.json` on any Carrel server. Nothing was renamed or removed.
+Changes to the API since the contract in the [First build plan](First-build-plan#api-contract). Everything is in `packages/shared`
+(zod schemas + types) and in the live spec at `GET /api/openapi.json` on any Carrel server.
 
 All paths are under `/api/v1`.
+
+## API levels
+
+The server and the apps compare one whole number, the **API level** (`packages/shared/src/version.ts`). How it works is on
+[Technical design → Versions](Technical-design#versions).
+
+| Level | Date | What changed |
+|---|---|---|
+| (none) | before December 23, 2026 | Everything below except this section. Nothing was removed. |
+| 1 | December 23, 2026 | The version check itself, and the [removals](#removed-at-level-1) |
+
+Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
+raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
+
+- `GET /status` has `apiLevel` and `minAppApiLevel`.
+- The header `Carrel-Api-Level` carries the app's level on requests and the server's on every answer under `/api/v1`.
+- A request with a level below the lowest one answers 426 `app_too_old`, except `GET /status`. A request without the header is
+  never refused.
+- The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
+  before this works."
+
+### Removed at level 1
+
+A one-time exception to "additions only", made before more phones were set up. Apps that were up to date in December 2026
+don't use any of it. The v0.3.0 app, before its first over-the-air update, still opens a "Providers and spending" screen that
+needs it, and that screen fails.
+
+- **The built-in librarian**: `/librarian/*`, `/chats*`, `Settings.librarian`, `librarianOn`, `librarianModel`, `librarianName`,
+  `BookDetail.spoilerProtection` and `spoilerProtection` in `PATCH /books/:id`.
+- **Carrel's own narration**: `/ai/*`, `POST /books/:id/narration/estimate`, `POST /jobs/narration`,
+  `POST /jobs/:id/approve-ceiling`; `Settings.aiEnabled`, `monthlyLimitUsd`, `openrouterKeySet`, `openrouterKeyHint` and
+  `openrouterKeyFromEnv`; the job kind `narration`, the job status `paused`, and `Job.spentUsd`, `ceilingUsd`, `minutesLeft`,
+  `pauseReason` and `suggestedCeilingUsd`.
+- Settings that are gone are ignored in `PATCH /settings`, so an older app that sends one gets no error.
 
 ## New endpoints
 
@@ -12,7 +46,7 @@ All paths are under `/api/v1`.
 | GET `/editions/:id` | `Edition` | `reader.html` fetches the edition to find its file URL (the plan mentions this call). Accepts `?t=`. |
 | DELETE `/shelves/:id` | `{ ok }` | Delete a shelf. |
 | PATCH `/shelves/:id` | `Shelf` | Rename a shelf (`{ name }`). |
-| POST `/books/:id/merge` | `BookDetail` | Move other books into this one (`{ bookIds, as? }`). `as` is what their full editions are to this book: `companion` (default: a workbook or guide, shown under Study), `excerpt`, `adaptation`, or `full` (the same book in another format or edition). Places, flashcards, notes and chats move along; shelves only with `full`. The emptied books are gone. 409 `job_in_progress` while a job runs for any of them. |
+| POST `/books/:id/merge` | `BookDetail` | Move other books into this one (`{ bookIds, as? }`). `as` is what their full editions are to this book: `companion` (default: a workbook or guide, shown under Study), `excerpt`, `adaptation`, or `full` (the same book in another format or edition). Places, flashcards and notes move along; shelves only with `full`. The emptied books are gone. 409 `job_in_progress` while a job runs for any of them. |
 | POST `/editions/:id/separate` | `BookDetail` | Make an edition a book of its own and return it, with the title, authors, details and cover it had when it was moved in by `merge`. 409 `last_edition` for a book's only edition. |
 | DELETE `/shelves/:id/books/:bookId` | `{ ok }` | Same as `DELETE /shelves/:id/books` with `{ bookId }`, for clients that can't send a DELETE body. Both work. |
 | GET `/trash` | `TrashResponse` `{ items: TrashItem[], days }` | Books in the trash, newest first. `TrashItem` is a `BookSummary` plus `trashedAt` and `deleteAfter?` (absent when `days` is 0, meaning the trash never empties on its own). |
@@ -55,29 +89,6 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
 `GET /.well-known/oauth-protected-resource[/mcp]`, `GET /.well-known/oauth-authorization-server`,
 `GET /oauth/authorize` and `POST /oauth/token`.
 
-### The librarian and its chats
-
-Unless the server has `LIBRARIAN=true`, `/librarian/*` and `/chats*` answer 404, and `settings.librarian` says
-`available: false` and `keySet: false`.
-
-They need a signed-in user (not an access token). While the librarian is off, starting a reply answers 400 `librarian_off`.
-
-| Method & path | Returns | Why |
-|---|---|---|
-| PUT `/librarian/key` | `LibrarianSettings` | Save the OpenRouter key (`{ key }`), checked with OpenRouter first and stored encrypted. |
-| DELETE `/librarian/key` | `LibrarianSettings` | Remove it, which turns the librarian off. |
-| GET `/librarian/models` | `{ items: LibrarianModel[] }` | OpenRouter's models that can call tools, with prices per million tokens; a few have `suggested`. |
-| GET, DELETE `/librarian/memory` | `{ text }`, `{ ok }` | What the librarian remembers about the user. |
-| GET `/librarian/citations/:code?quote=` | `Citation` | Where a `cite:` link in an answer points: `href` and `phrase` for an ebook, `audioMs` for an audiobook. Repeat `quote` for the words quoted beside it. |
-| GET `/chats?q=&bookId=` | `{ items: Chat[] }` | Chats by last activity. Chats without a message aren't listed. |
-| POST `/chats` | `ChatDetail` | A new chat, about a book (`{ bookId }`) or the library. |
-| GET, PATCH, DELETE `/chats/:id` | `ChatDetail`, `Chat`, `{ ok }` | Read it (with `running` and any `approval` it waits for), rename it, delete it. |
-| POST `/chats/:id/runs` | event stream | Ask for a reply: `{ message }`, `{ retry: true }` after a failed or stopped one, or `{ approval: { id, approve: [true] } }` to answer the card. 409 `busy` while a reply is being written. |
-| GET `/chats/:id/stream` | event stream | Follow the reply being written, from any device. |
-| POST `/chats/:id/stop` | `{ ok }` | Stop it. |
-
-A reply goes on when nobody listens. The stream has the events `metadata`, `values` (the whole conversation, first and last), `messages` (more text), `custom` (the steps so far) and `error`, with a comment every 15 seconds to keep proxies from closing it. The types are in `packages/shared/src/librarian.ts`; `ChatSession` in `packages/client` does all of this for the apps.
-
 ## New optional fields
 
 - `Locator.para?: number` – paragraph index within `href` (same numbering as search passages).
@@ -100,7 +111,7 @@ A reply goes on when nobody listens. The stream has the events `metadata`, `valu
   - `Edition`: `provenance?` (`Provenance` `{ madeBy: import|owner|librarian, service?, provider?, model?, voice?,
     voiceName?, costUsd?, note? }`; AI-made means `model` is set), `sourceEditionId?`, `version?`, `preferred?`,
     `segments?` (chapter audio: `{ index, fileId, title, startMs, durationMs, provenance? }`), `replacedFiles?` and
-    `hasTranscript?`. AI narrations keep `narration` for older apps.
+    `hasTranscript?`. AI narrations also have `narration` (`provider`, `model`, `voice`, `voiceName`), made from the provenance, for installed apps.
   - `BookDetail`: `preferred?` `{ ebook?, audiobook? }`: the edition of each kind that Read and Listen open (the
     owner's pick, else the one with the most recent place, else the first EPUB / a recorded audiobook / the newest
     AI narration; `Edition.preferred` marks only the owner's pick). `reading` and `listening` are the places in
@@ -117,10 +128,6 @@ A reply goes on when nobody listens. The stream has the events `metadata`, `valu
   - `GET /search`: `transcripts=true` also returns transcript passages, which carry `Passage.audioMs?` (play from
     there). Without it, results are as before.
 
-- **The librarian**: `Settings.librarian?` is `{ available, on, keySet, keyHint?, keyFromEnv?, model, monthUsd }`; hide the
-  librarian when it is absent or `available` is false (the server runs no agent service). `PATCH /settings` takes `librarianOn` (400
-  without a key) and `librarianModel`. `BookDetail.spoilerProtection?` says whether the librarian keeps to what the
-  user has read in this book, and `PATCH /books/:id` takes `spoilerProtection` to change it.
 - `Provenance.agent?`: the agent that made something, e.g. "Claude Code". With it, AI-made means `model` **or** `agent` is set.
 
 - **The reader page** (`/reader/reader.html`, messages to the app): `ready` has `layout`, `reflowable` or `fixed` (the
@@ -183,7 +190,7 @@ A reply goes on when nobody listens. The stream has the events `metadata`, `valu
   Ebook covers replace audiobook art when both exist.
 - **Trash** (data safety): `DELETE /books/:id` moves the book to the trash instead of deleting it at once (same
   request and response, so older apps keep working; their wording just says "delete"). It answers 409
-  `job_in_progress` while a job for the book is queued, running or paused. A trashed book is left out of every
+  `job_in_progress` while a job for the book is queued or running. A trashed book is left out of every
   list, count, search, shelf, deck and the review queue; `GET /books/:id` and `PATCH` answer 404. Its files, covers,
   places, cards and shelves stay until the trash is emptied, so restoring brings everything back. The worker
   deletes books trashed more than `TRASH_DAYS` (default 30) days ago, once a day. A scan doesn't import a copy of a
@@ -195,20 +202,8 @@ A reply goes on when nobody listens. The stream has the events `metadata`, `valu
 
 ## Narration and read-along
 
-**Carrel no longer makes audiobooks itself** ([#73](https://github.com/oddrationale/carrel/issues/73)). Narrated editions, their read-along and the record of
-what they cost stay. The endpoints of the narration job stay too, marked deprecated, so older Android apps get a clear answer:
-
-| Endpoint | Now |
-|---|---|
-| `PUT /ai/key`, `POST /ai/voices/preview`, `POST /books/:id/narration/estimate`, `POST /jobs/narration`, `POST /jobs/:id/approve-ceiling` | 410 `narration_removed`, "Carrel no longer makes audiobooks itself. The ones you have keep working." |
-| `PATCH /settings` with `aiEnabled: true` | 410 `narration_removed`. `Settings.aiEnabled` is always false, so older apps hide their narration screens. |
-| `POST /ai/key/test` | `{ ok: false, message }` |
-| `GET /ai/voices` | `{ groups: [] }` |
-| `GET /ai/spending` | Past narration costs this month; nothing new is added. |
-| `DELETE /ai/key` | Removes an OpenRouter key saved by an earlier version. Nothing uses it. |
-| `POST /jobs/:id/cancel` | Cancels a queued import job; other jobs answer 400 `not_cancellable`. |
-
-What applies to read-along and to narrated editions:
+Carrel no longer makes audiobooks itself ([#73](https://github.com/oddrationale/carrel/issues/73)); the ones it made keep working.
+`POST /jobs/:id/cancel` cancels a queued import; other jobs answer 400 `not_cancellable`.
 
 - **`BookDetail.readAlong`**: the pair of the editions that open by default (the owner's choice, else the one
   with the latest place, else for audiobooks a recorded one or the newest AI narration); else a pair with the
