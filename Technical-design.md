@@ -348,8 +348,8 @@ The full design is on [AI agent → MCP server](AI-agent#mcp-server): since Dece
 |---|---|
 | Owner in the web app | Password plus optional passkey; sessions in secure cookies |
 | Owner in the Android app | Same sign-in in an in-app browser; the app receives a long-lived device token, revocable from the devices list |
-| Scripts and agents such as Claude Code and Codex | Access tokens, scoped read or read and write, created in Settings → Connections (built first, for MCP) |
-| Claude and ChatGPT | OAuth 2.1; the owner approves each connection and chooses read or read and write |
+| Scripts, and agents that can’t sign in | Access tokens, scoped read or read and write, created in Settings → Connections (built first, for MCP) |
+| Claude, ChatGPT, Claude Code and Codex | OAuth 2.1; the owner approves each connection and chooses read or read and write |
 
 ### OAuth for MCP clients
 

@@ -30,7 +30,7 @@ The first build (December 2026) covers:
 - Study: hand-made flashcards reviewed with FSRS.
 - Read-along on the web and Android, for audiobooks that have sync data.
 - Several ebooks and audiobooks per book, chapter audio, summaries and notes with versions, a trash and scheduled backups.
-- An MCP server for outside agents such as Claude Code and Codex, with access tokens, a list of what agents changed, and skills for flashcards, chapter notes, narration, transcription and read-along sync.
+- An MCP server for outside agents such as Claude, ChatGPT, Claude Code and Codex, which sign in from its address (or use an access token), a list of what agents changed, and skills for flashcards, chapter notes, narration, transcription and read-along sync.
 - The librarian, on the web and Android: questions about a book or the library with cited answers, no spoilers past your place, flashcards, notes, a memory, and any OpenRouter model with your own key. Off until you turn it on.
 
 An earlier build narrated audiobooks itself; that is now a skill for outside agents.
