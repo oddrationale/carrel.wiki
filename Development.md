@@ -208,7 +208,7 @@ The rules are in `apps/admin/src/updates/policy.ts`, and the groups in `.github/
 
 **Security fixes** come at once and follow the same rules. One that is less than a week old fails to install; its CI is tried again every day and it merges itself when the week is over. If it can't wait: add exactly that version to `minimumReleaseAgeExclude` on `main`, as described there, and comment `@dependabot rebase` on the pull request.
 
-Not updated by Dependabot: the tools in `mise.toml`, `packageManager` in `package.json`, the Postgres image in `docker-compose.yml`, the vendored foliate-js, and Node's major version.
+Not updated by Dependabot: `react-native-css` (a nightly version that goes with nativewind), the tools in `mise.toml`, `packageManager` in `package.json`, the Postgres image in `docker-compose.yml`, the vendored foliate-js, and Node's major version.
 
 GitHub also scans for secrets (and refuses a push that has one), for known problems in dependencies, and the code itself with CodeQL: see the repository's **Security** tab. `main` can't be deleted and its history can't be overwritten; ordinary pushes work as always.
 
