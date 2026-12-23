@@ -15,6 +15,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | (none) | before December 23, 2026 | Everything below except this section. Nothing was removed. |
 | 1 | December 23, 2026 | The version check itself, and the [removals](#removed-at-level-1) |
 | 2 | December 23, 2026 | [Devices, the password, one-time codes and links](#added-at-level-2) |
+| 3 | December 23, 2026 | [A hidden edition, and a deck by its book's id](#added-at-level-3) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -25,6 +26,25 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 3
+
+For books that someone else shares ([#41](https://github.com/oddrationale/carrel/issues/41)). Nothing can be shared yet, so
+one person on a server sees no difference.
+
+- `Edition.hidden?`: true when someone else added the edition to the reader's own book and the reader hid it. Only they and
+  whoever added it still get it. It doesn't open by itself, isn't searched, and doesn't count for the book's place, formats
+  or read-along. There is no endpoint that hides an edition yet.
+- `Edition.hiddenByOwner?`: true for whoever added an edition to someone else's book, when the book's owner hides it. Nobody
+  else gets it. It is there to mark the edition quietly on their own view; no message is sent.
+- A deck also goes by its book's id: `GET /decks/:id`, `?deckId=` of `/review/next` and `deckId` in `POST /review/:cardId`
+  accept either. On someone else's book, `BookDetail.deck.id` is the book's id until the reader's first card (it was the nil
+  UUID), and `GET /decks/:id` with it answers an empty deck, so there is somewhere to make that card. After it, `deck.id` is
+  the new deck's own; the book's id keeps working.
+- `POST /books/:id/editions`, `/books/:id/derived` and `POST /cards` work on a book someone else shares. What is added belongs
+  to whoever added it, and is private. Only editions can be shared later; notes and cards never are. An edition someone added to another's book can be changed, removed and made a book of
+  its own (`POST /editions/:id/separate`) by them only.
+- `GET /progress/:editionId` answers `null` for an edition the reader can't open any more. The place is kept.
 
 ### Added at level 2
 
@@ -193,7 +213,7 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   audio). The client writes the sentence ("You listened further · Jump to …"). Shown when the lead is > 1% of
   the book; without an alignment the conversion is by fraction (ebook fraction = share of extracted text).
 - **Decks**: `BookDetail.deck` is the reader's own deck, and its `id` is always set. For a book someone else added it is
-  the nil UUID (`00000000-…`) until the reader's first card, and can't be opened. `GET /decks` lists only one's own decks
+  the book's id until the reader's first card (see [level 3](#added-at-level-3)). `GET /decks` lists only one's own decks
   with cards: flashcards are never shared. Schedules, due counts, reviews and statistics are always the reader's own.
   `suspended` in `PATCH /cards/:id` no longer changes the card's `updatedAt`.
   `due` counts (deck, book, study summary) include new cards still allowed today.

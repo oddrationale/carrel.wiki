@@ -103,15 +103,35 @@ Postgres and the library files are all the state there is. The schema is in `app
 
 ### Whose everything is
 
-Every book has an owner (`books.owner_id`), and so do places, shelves, personal settings, source folders and what needs a look (`user_id`). An edition came with its book unless `editions.added_by` says that someone else added it. `books.shared_at`, and `shared_at` and `hidden_at` on editions added by someone else, are for sharing; nothing sets them yet, so everything is private. Transcripts and read-along are seen by whoever sees every edition they were made from.
+Every book has an owner (`books.owner_id`), and so do places, shelves, personal settings, source folders and what needs a look (`user_id`). An edition came with its book unless `editions.added_by` says that someone else added it. `books.shared_at`, and `shared_at` and `hidden_at` on editions added by someone else, are for [sharing](#sharing-a-book); no screen, endpoint or tool sets them yet, so everything is private. Transcripts and read-along are seen by whoever sees every edition they were made from.
 
-Decks and notes belong to whoever made them (`owner_id`), on any book they can see, and are private. Flashcards are never shared ([#41](https://github.com/oddrationale/carrel/issues/41)); nothing sets `shared_at` on a deck. `shared_at` on a summary or other note is for sharing; nothing sets it yet either. Each person has at most one deck per book, made with their first card (or when they open or import a book of their own).
+Decks and notes belong to whoever made them (`owner_id`), on any book they can see, and are private. Flashcards and notes are never shared ([#41](https://github.com/oddrationale/carrel/issues/41)): only files can be. `decks.shared_at` and `derived_items.shared_at` aren't used and go in a later clean-up. Each person has at most one deck per book, made with their first card (or when they open or import a book of their own).
 
 How a card goes for someone is always theirs alone: its schedule and whether it is put aside (`card_states`), their reviews (`card_reviews.user_id`), and so also undo, statistics and new cards a day. A card without a row in `card_states` is new to that person. The schedule columns on `cards` are from before, no longer used, and stay until a later clean-up.
 
 `users.role` says who runs the server (`owner`, exactly one: the first account). It decides who may manage source folders, backups and storage, and says nothing about whose books someone sees.
 
 A scan adds what it finds to the library of whoever the source folder belongs to, and compares it only with that person's own books.
+
+### Sharing a book
+
+The server is ready for this; screens for it come later ([#41](https://github.com/oddrationale/carrel/issues/41)). The code is in `services/sharing.ts`, which only tests use, and a test fails when a route or tool leads to it.
+
+Whoever sees a shared book can add editions, notes and cards to it. Those are theirs and private. Only editions (the files) can be shared, one at a time; notes and flashcards stay their maker's alone. A transcript or read-along follows its editions. The book's owner can hide an edition someone shared: then only the two of them see it, and only the owner can undo that. Whoever added it is told so quietly (`Edition.hiddenByOwner`), and nobody else is. Nobody is told that someone has something private on a book, also not by "this book already has that file".
+
+| What happens | The book's owner | Someone who added things | Someone who only reads |
+| --- | --- | --- | --- |
+| The book stops being shared | Keeps the book, without what others added | Goes on with what they added in a private book of their own: the same title, authors, details and cover, their editions, notes, cards (and how those go), and the shelves it was on | Loses the book |
+| It goes in the trash | Finds it there | Loses it for now; nothing moves | Loses it for now |
+| It is restored | Has it back | Has everything back | Has it back |
+| It is deleted for good | Loses it | As when it stops being shared | Loses it |
+| It is joined into a private book | Has one book | As when it stops being shared | Loses it |
+| It is joined into a shared book | Has one book | Their things are on that book, and still theirs | Reads that book |
+| An edition is taken out or removed | Whoever added it can do this, and the owner with what came with the book | The same | Loses that edition |
+
+Places (and highlights and bookmarks, once there are any) are kept, unseen, while someone can't open the edition they are in, and are there again when they can. They go when the edition is deleted. A place in an edition someone added moves along with it. Notes and cards about an edition that went elsewhere stay, without the link to it. Sharing the book again doesn't bring back what others took along.
+
+A queued or running upload to a book that stops being shared goes on in its adder's own book.
 
 All rules are in `services/access.ts`, table by table.
 
@@ -120,7 +140,7 @@ All rules are in `services/access.ts`, table by table.
 Built in the library-model stage ([#56](https://github.com/oddrationale/carrel/issues/56)); the endpoints are on [API changes](API-changes).
 
 - **Provenance.** Editions, files (chapter audio) and derived versions carry one JSON structure: `madeBy` (`import`, `owner` or `librarian`; the last is what Carrel's own narration and the librarian recorded before they were removed, shown as "Made by Carrel"), and optionally `agent` (such as "Claude Code"), `service`, `provider`, `model`, `voice`, `voiceName`, `costUsd` and `note`. Something is AI-made when `model` or `agent` is set. Editions also record `source_edition_id` (the ebook a narration was read from).
-- **Several editions of a kind.** A book can hold several EPUBs and several audiobooks (a bought recording and AI narrations). `user_books` holds each person's pick; without one, Read and Listen open the edition with the most recent place, else the first EPUB, else a recorded audiobook, else the newest AI narration. Only openable editions count. `editions.extent` says whether an edition is the `full` book, an `excerpt` (one chapter read aloud), an `adaptation` (a plain-English or Cliff Notes version) or a `companion` (a workbook or guide that goes with it). Places in the last three don't line up with the book, so they don't count towards the furthest place, the book's progress or the "you listened further" jump, and they open by default only when there is nothing else of that kind; an edition made from an adaptation is one too. Removing an edition deletes its library files, everyone's places in it, its transcript and read-along, and the remover's own notes about it (other people's notes stay, without naming it), marks its source file `removed` so a scan doesn't import it again, and is refused for the last edition that came with the book or while a job runs. Books can be joined (`services/move-editions.ts`): the editions move with their files, places, cards and notes (everyone's cards into their own deck, which stays shared only if both were), and `editions.was_book` keeps what each was (title, authors, details, cover), so it can be made a book of its own again.
+- **Several editions of a kind.** A book can hold several EPUBs and several audiobooks (a bought recording and AI narrations). `user_books` holds each person's pick; without one, Read and Listen open the edition with the most recent place, else the first EPUB, else a recorded audiobook, else the newest AI narration. Only openable editions count. `editions.extent` says whether an edition is the `full` book, an `excerpt` (one chapter read aloud), an `adaptation` (a plain-English or Cliff Notes version) or a `companion` (a workbook or guide that goes with it). Places in the last three don't line up with the book, so they don't count towards the furthest place, the book's progress or the "you listened further" jump, and they open by default only when there is nothing else of that kind; an edition made from an adaptation is one too. Removing an edition deletes its library files, everyone's places in it, its transcript and read-along, and the remover's own notes about it (other people's notes stay, without naming it), marks its source file `removed` so a scan doesn't import it again, and is refused for the last edition that came with the book or while a job runs. Books can be joined (`services/move-editions.ts`): the editions move with their files, places, cards and notes (everyone's cards into their own deck), and `editions.was_book` keeps what each was (title, authors, details, cover), so it can be made a book of its own again.
 - **Chapter audio.** An audiobook added with `chapterAudio` keeps one file per chapter, so an agent (or the owner) can redo a single chapter. Replaced files get `replaced_at` and stay on disk until removed; the edition's `version` goes up. Read-along spans, transcript lines and listening places are moved to the new timeline as new versions; those inside replaced chapters are dropped.
 - **Derived content.** `derived_items` (book, kind, title, scope, source editions, `reaches`) and `derived_versions` (version number, provenance, format, inline body or a file under `<book>/derived/<item>-v<n>.<ext>`). Every regeneration is a new version; old ones are kept until removed. Kinds are open-ended (`summary`, `chapter_notes`, `study_guide`, …); two have fixed shapes: `read_along` (sources: the audiobook and the ebook; body `{ granularity, coverage, spans }`; this replaced the `alignments` tables) and `transcript` (scope: the audiobook; body `{ language?, segments }`). The newest transcript is indexed into `text_segments` with `start_ms`, so search can return audio hits (`?transcripts=true`). `reaches` (0–1) lets clients hide an item past the reader's furthest place.
 - **Uploads.** Files come in through `POST /uploads` (the raw body is streamed to `LIBRARY_DIR/.carrel-uploads` with its SHA-256), then a JSON call refers to the upload id. The trash-cleanup job deletes uploads older than a day.
@@ -151,6 +171,15 @@ With an S3-compatible bucket set up ([#51](https://github.com/oddrationale/carre
 - `GET /files/:id` passes the bytes through the server, ranges included. Signed URLs would save the server's bandwidth, but need the web reader to fetch across origins and every app to follow the redirect; they can be added later without changing what is stored.
 - A database trigger queues the object of every deleted `files` row in `removed_objects`, whichever way the row went (book, edition, replaced chapter audio, cascade); the worker deletes them.
 - Covers, `book.json`, summary files, uploads, work files and backups stay on disk: they are small or short-lived.
+
+**Moving files between books** (`services/file-moves.ts`). Joining, splitting, removing, and everything in [Sharing a book](#sharing-a-book) works the same way, so that no file is lost wherever it stops:
+
+1. In one transaction, with the books locked (`lockBooks`), each file gets its new place next to the old one: a second name (hard link), or a copy where the disk has no such thing. Then the rows change.
+2. Only when that is saved do the old places go. If it fails before, the new places go instead. If the server stops in between, both are there: every row still points at a file, and all that is left behind is an extra name for one.
+
+If a book's whole folder is missing, nothing moves, because then it is the disk that is missing. Files in the bucket keep their key, so only rows change; an object is deleted only after its row is. Adding something to a book holds the book meanwhile (`holdBook`), so it can't move or be deleted at that moment. An upload stays where it is until what it became is saved. A copy takes its name before it is written, so two files that get one name at the same moment end up side by side.
+
+The worker that takes files to the bucket holds the book while it marks a file as there and clears it from the disk, and reads the file's place again under that hold. On the way back to disk (`storage-to-disk`), the book, its folder and the name are looked at again once the book is locked; a file whose book changed meanwhile stays in the bucket until the next run.
 
 ## Import
 
