@@ -166,9 +166,10 @@ This builds the shared packages, then runs every package's tests at the same tim
 
 ## CI and releases
 
-GitHub Actions runs two workflows from `.github/workflows/`:
+GitHub Actions runs three workflows from `.github/workflows/`:
 
-- **CI** (`ci.yml`) on every pull request and push to `main` runs two jobs: `check` (format, lint, types) and `test`. Chromium and the test books are cached between runs, and the API test uses the runner's Docker for Postgres.
+- **CI** (`ci.yml`) on every pull request and push to `main` runs four jobs side by side: `check` (format, lint, types), `test`, `image` (builds the server image for amd64 and starts a server and worker from it against an empty database) and `android` (bundles the app's JavaScript, and on pull requests compares the app's fingerprint with `main`'s). Chromium and the test books are cached between runs, and the API test uses the runner's Docker for Postgres.
+- **Updates** (`updates.yml`) merges routine dependency updates: see [Dependency updates](#dependency-updates).
 - **Release** (`release.yml`) on a version tag such as `v0.4.0`:
   - builds the server image for amd64 and arm64 and pushes it to `ghcr.io/oddrationale/carrel` with the tags `0.4.0`, `0.4` and `latest` (the image reports the version through `CARREL_VERSION`);
   - builds the Android APK signed with the release key;
@@ -187,6 +188,29 @@ The APK's own version comes from `apps/mobile/package.json` and `versionCode` in
 The release key lives in four repository secrets: `ANDROID_KEYSTORE_BASE64` (the keystore, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. They hold the same key as `carrel-release.keystore` in the Carrel config folder, so release APKs update apps installed from local or EAS builds. Forks don't get these secrets; a fork's release builds need its own key.
 
 The first push to GHCR creates the package as private. Make it public once under the package's settings on GitHub so self-hosters can pull it without logging in.
+
+Pushing or merging to `main` deploys nothing and publishes no Android update; both happen separately, with a release.
+
+## Dependency updates
+
+Dependabot opens updates on Mondays, for versions that have been out for a week (the same week as `minimumReleaseAge` in `pnpm-workspace.yaml`). When CI finishes, and once a day, `updates.yml` goes through them:
+
+- **These merge themselves** when every CI job passed on exactly that commit: patch and minor updates of npm packages, of the actions used in `.github/actions/`, and of the server image's Node (within its major version). After merging, it starts CI on `main`.
+- **These wait** with the label `updates: waiting` and a comment that says why: major versions; minor updates of 0.x packages; anything that belongs to the Expo SDK; pg-boss, Drizzle and the Postgres driver; nodemailer; Vite+; the actions named in the workflow files (checkout, and what only a release runs); and any update that fails CI, for example because it changes the Android app's fingerprint.
+- **Left alone**: pull requests by anybody else, from forks, or on other branches. An update waits too when it has any commit besides the one Dependabot made and GitHub signed, or changes files it shouldn't.
+
+The rules are in `apps/admin/src/updates/policy.ts`, and the groups in `.github/dependabot.yml` follow them. To see what would happen now: `GH_TOKEN=$(gh auth token) node apps/admin/src/updates/merge.ts --dry-run`.
+
+**Taking on a waiting one.** Read the release notes, try it on a branch, make the changes it needs, and merge the pull request or push the same update to `main` (Dependabot then closes its own).
+
+- *Expo*: `pnpm exec expo install --check` in `apps/mobile` says which versions go with the SDK, and `--fix` takes them. If the fingerprint changes, keep it for the next APK. React Native and its libraries only get patches from Dependabot; a new SDK comes as one pull request for `expo`, as a reminder.
+- *Vite+*: `vite-plus`, `vite` and `vitest` in `pnpm-workspace.yaml` and `vp` in `mise.toml` go together.
+
+**Security fixes** come at once and follow the same rules. One that is less than a week old fails to install; its CI is tried again every day and it merges itself when the week is over. If it can't wait: add exactly that version to `minimumReleaseAgeExclude` on `main`, as described there, and comment `@dependabot rebase` on the pull request.
+
+Not updated by Dependabot: the tools in `mise.toml`, `packageManager` in `package.json`, the Postgres image in `docker-compose.yml`, the vendored foliate-js, and Node's major version.
+
+GitHub also scans for secrets (and refuses a push that has one), for known problems in dependencies, and the code itself with CodeQL: see the repository's **Security** tab. `main` can't be deleted and its history can't be overwritten; ordinary pushes work as always.
 
 ## Changing the API
 
