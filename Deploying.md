@@ -142,6 +142,17 @@ This version takes out the built-in librarian and what was left of Carrel's own 
 - **Backups from before** restore as usual, and are brought up to date when the server starts.
 - **Android:** the app doesn't have to be updated first or at the same time. To set up a new phone, use a newer APK than v0.3.0, or open the app twice so it can update itself.
 
+### Going back after decks, cards and notes got owners
+
+Since the update that gives decks, cards, reviews and notes their owners and each person their own schedule (migration `0015`), a version of Carrel from before it can't save a review or a new card on the updated database, and shows the schedules as they were at the update. To go back to such a version and keep what was studied since:
+
+1. Stop the server and the worker: `docker compose stop server worker`.
+2. Make a backup (`pg_dump`, or Back up now before stopping).
+3. Run `apps/server/drizzle/undo/0015.sql` from the repository on the database: `docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < apps/server/drizzle/undo/0015.sql`. It puts every schedule back on its card, with the reviews done since, in one transaction.
+4. Start the older version.
+
+It refuses, and changes nothing, once someone has cards, reviews or notes on another person's book: the older version would mix them up. Then only a backup from before the update goes back. Updating again later works as usual.
+
 ## Keeping books in a bucket
 
 A large audiobook collection can outgrow a small server's disk. Set the four `LIBRARY_S3_*` variables and Carrel keeps the book files in an S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3, MinIO). The database, covers and summary files stay on the server.

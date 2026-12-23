@@ -170,14 +170,18 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   `label` is the place in the target edition ("CHAPTER VI. Pig and Pepper", or a chapter title / clock time for
   audio). The client writes the sentence ("You listened further · Jump to …"). Shown when the lead is > 1% of
   the book; without an alignment the conversion is by fraction (ebook fraction = share of extracted text).
-- **Decks**: every book has a deck (`BookDetail.deck.id` is always set); `GET /decks` lists only decks with cards.
+- **Decks**: `BookDetail.deck` is the reader's own deck, and its `id` is always set. For a book someone else added it is
+  the nil UUID (`00000000-…`) until the reader's first card, and can't be opened. `GET /decks` lists only decks with cards:
+  one's own and those shared with one. Schedules, due counts, reviews and statistics are always the reader's own. Rewording or
+  deleting someone else's card answers 403; `suspended` in `PATCH /cards/:id` only puts it aside for oneself,
+  and no longer changes the card's `updatedAt`.
   `due` counts (deck, book, study summary) include new cards still allowed today.
 - **Review**: Again schedules the card 10 minutes out (learning/relearning); other grades use FSRS (90%
   retention, no fuzz). `GET /review/next` serves due cards first, then new cards up to the daily limit; it never
   serves a learning card before it is due, so after Again the session ends with "N cards to try again in
   10 minutes" (`done.again`). `done` counts today's reviews (server time zone, `TZ`).
-- **Undo** voids the most recent review (any deck) and restores only that card's schedule; edits made since stay.
-  404 `not_found` when there is nothing to undo.
+- **Undo** voids one's own most recent review (any deck) and restores only that card's schedule; edits made since stay.
+  404 `not_found` when there is nothing to undo, or when that card can't be seen any more.
 - **Sources**: `Source.path` is relative to `SOURCES_DIR` (`"."` is the folder itself). `POST /sources` accepts a
   relative path or an absolute one inside `SOURCES_DIR`, and starts a scan.
 - **Needs a look** actions: `merge` on `uncertain_match` moves the new book's editions (and cards, shelves) into
