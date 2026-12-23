@@ -73,7 +73,8 @@ Code: `packages/reader`.
 
 - `readAlong.setSpans(spans, granularity)`, `readAlong.highlight(spanIndex | null)` (tint + margin rule, scroll to keep it in view unless the user scrolled in the last few seconds), `readAlong.spanAt(locator)` (to start audio from the reading place), and a tap on a paragraph → event `{ type: 'readAlongSeek', spanIndex }` while read-along is on.
 - Character-range highlighting within a paragraph for phrase spans (wrap ranges with a span, or use the CSS Highlight API / foliate overlayer).
-- Bridge messages for the Android WebView mirror these (`setSpans`, `highlight` in; `readAlongSeek` out).
+- `readAlong.spokenAt(ms)`: where the audio is, a few times a second. A phrase can run over the end of a page, so the page turns when the voice gets there (judged by how many letters of the phrase it has read), not when the next phrase starts. Scrolling works the same way, once the voice is near the bottom of the screen.
+- Bridge messages for the Android WebView mirror these (`setSpans`, `highlight`, `spokenAt` in; `readAlongSeek` out).
 
 ## Clients
 

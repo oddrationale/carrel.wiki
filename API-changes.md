@@ -11,6 +11,9 @@ All paths are under `/api/v1`.
 |---|---|---|
 | GET `/editions/:id` | `Edition` | `reader.html` fetches the edition to find its file URL (the plan mentions this call). Accepts `?t=`. |
 | DELETE `/shelves/:id` | `{ ok }` | Delete a shelf. |
+| PATCH `/shelves/:id` | `Shelf` | Rename a shelf (`{ name }`). |
+| POST `/books/:id/merge` | `BookDetail` | Move other books into this one (`{ bookIds, as? }`). `as` is what their full editions are to this book: `companion` (default: a workbook or guide, shown under Study), `excerpt`, `adaptation`, or `full` (the same book in another format or edition). Places, flashcards, notes and chats move along; shelves only with `full`. The emptied books are gone. 409 `job_in_progress` while a job runs for any of them. |
+| POST `/editions/:id/separate` | `BookDetail` | Make an edition a book of its own and return it, with the title, authors, details and cover it had when it was moved in by `merge`. 409 `last_edition` for a book's only edition. |
 | DELETE `/shelves/:id/books/:bookId` | `{ ok }` | Same as `DELETE /shelves/:id/books` with `{ bookId }`, for clients that can't send a DELETE body. Both work. |
 | GET `/trash` | `TrashResponse` `{ items: TrashItem[], days }` | Books in the trash, newest first. `TrashItem` is a `BookSummary` plus `trashedAt` and `deleteAfter?` (absent when `days` is 0, meaning the trash never empties on its own). |
 | POST `/trash/:id/restore` | `{ ok }` | Puts a book back with its places, cards and shelves. 404 if it isn't in the trash. |
@@ -99,11 +102,12 @@ A reply goes on when nobody listens. The stream has the events `metadata`, `valu
     owner's pick, else the one with the most recent place, else the first EPUB / a recorded audiobook / the newest
     AI narration; `Edition.preferred` marks only the owner's pick). `reading` and `listening` are the places in
     those editions. `readAlongs?` (every synced pair), `derived?` (`DerivedItem[]`, without content) and `furthest?` (the furthest place in the book, 0–1).
-  - `Edition.extent?`: `excerpt` (only part of the book, such as one chapter's audio) or `adaptation` (rewritten or
-    condensed); absent means the full book. Places in these editions don't count as places in the book: they are left out of
+  - `Edition.extent?`: `excerpt` (only part of the book, such as one chapter's audio), `adaptation` (rewritten or
+    condensed) or `companion` (goes with the book: a workbook, a handout); absent means the full book. Places in these editions don't count as places in the book: they are left out of
     `furthest`, `BookSummary.progress`, `jump` and `LibraryHome.continue` (unless the book has no full edition), and
     Read and Listen open one only when the owner picked it or there is nothing else of that kind.
     `ReadAlong.id?` is the derived item.
+  - `Edition.wasBook?`: it was a book of its own before it was moved into this one.
   - `DerivedItem`: `{ id, bookId, kind, title, scope { editionId?, chapter?, start?, end? }, sources, reaches?,
     version, versions, provenance, format, sizeBytes, contentUrl, createdAt, updatedAt }`. `reaches` is how far into
     the book it goes (0–1); clients hide an item past `furthest` until asked. Show unknown kinds generically.

@@ -122,7 +122,7 @@ The first version is built (stage 4, December 2026), on the web and Android. It 
 - **State.** The agent's checkpoints and memory live in Carrel's Postgres, in the schema `agent`. What the apps show (`chats`, `chat_messages`) is Carrel's own data in the main schema.
 - **Runs.** The server starts a run and stores the reply as it arrives, so it goes on when the app is closed. One run at a time in a chat, 15 minutes at most, and it can be stopped. After a restart, a reply that was being written is marked stopped and can be asked for again.
 - **Acting as the user.** Each run gets its own MCP token, kept only in the server's memory and dropped when the run ends. It never appears under Connections. What the librarian adds records its provenance with its name and model.
-- **What it can do.** Everything the MCP server offers, except what needs files or a computer: the skills with scripts (narration, transcription, read-along) wait for the sandbox. Flashcards, notes and shelves are added right away. Changing a book's details, an edition or existing notes, taking books off a shelf and backing up show a card first: **Go ahead** or **Don't**.
+- **What it can do.** Everything the MCP server offers, except what needs files or a computer: the skills with scripts (narration, transcription, read-along) wait for the sandbox. Flashcards, notes and shelves are added right away. Changing a book's details, an edition or existing notes, moving books into another book or taking an edition out, taking books off a shelf and backing up show a card first: **Go ahead** or **Don't**.
 - **Spoilers.** In a book chat the server itself cuts what the reading tools return at the furthest place read or listened to, so it doesn't depend on the model behaving. The librarian asks before it looks further, and then says so in the call (`past_place`). On by default, except for books whose tags say non-fiction; the owner can switch it per book from the chat's header.
 - **Citations.** Every passage a tool returns carries a code. The model cites with a link such as `[Chapter 3, paragraph 12](cite:1a2b3c4d-7-12)`; the server turns the code into a place in the ebook, or a time in the audiobook, and finds the quoted words to underline. Opening a citation or a search hit doesn't move the reading place until you've read on for about a hundredth of the book.
 - **Memory.** One text per user that the agent keeps up to date. Settings → Librarian → Memory shows and clears it.
@@ -159,7 +159,7 @@ Client support in December 2026:
 | Token | Tools |
 |---|---|
 | Any | `library_overview`, `list_books`, `list_authors`, `get_book`, `get_contents`, `read_text`, `search_library`, `get_notes`, `list_shelves`, `list_decks`, `get_deck`, `get_download_links`, `job_status` |
-| Read and write | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `save_notes`, `update_notes`, `update_edition`, `update_book`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript`, `scan_library`, `back_up` |
+| Read and write | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `save_notes`, `update_notes`, `update_edition`, `update_book`, `move_into_book`, `separate_edition`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript`, `scan_library`, `back_up` |
 
 A read-only token doesn't see the write tools. File links work for an hour and stop when their token is revoked. Code: `apps/server/src/mcp`.
 
