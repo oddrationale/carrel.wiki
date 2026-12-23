@@ -50,6 +50,8 @@ Client support in December 2026:
 | Read and write | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `save_notes`, `update_notes`, `update_edition`, `update_book`, `move_into_book`, `separate_edition`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript` |
 | Read and write, only for the person who runs the server | `scan_library`, `back_up` |
 
+On a server where people share books, results say whose a book or file is, and that everyone sees it. Agents can't share, stop sharing, hide or show anything, also not by moving an edition between a shared book and a private one. What they add says who will see it.
+
 A read-only token doesn't see the write tools. File links work for an hour and stop when their token is revoked. Code: `apps/server/src/mcp`.
 
 ## Library model

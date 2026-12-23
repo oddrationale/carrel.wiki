@@ -19,6 +19,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 4 | December 23, 2026 | [Signing in by email, and passwords on or off](#added-at-level-4) |
 | 5 | December 23, 2026 | [A time zone per person](#added-at-level-5) |
 | 6 | December 23, 2026 | [People, invitations, codes for another device, and adding books by upload](#added-at-level-6) |
+| 7 | December 23, 2026 | [Sharing books, and files on them](#added-at-level-7) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -29,6 +30,31 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 7
+
+Sharing books with everyone on the server ([#41](https://github.com/oddrationale/carrel/issues/41)). The apps get their screens for it after this. What sharing means, and what
+becomes of everyone's things, is in [Technical design → Sharing a book](Technical-design#sharing-a-book).
+
+| Method & path | Returns | Why |
+|---|---|---|
+| PUT `/books/sharing` | `{ failed: string[] }` | Let everyone see books of one's own, or keep them to oneself again: `{ bookIds, shared }`, up to 500. When one of them isn't theirs, nothing changes: 404 for one they can't see, 403 for someone else's shared one. `failed` has the ids of those that couldn't be changed just now. It doesn't say whether others kept something. |
+| PUT `/editions/:id/sharing` | `Edition` | Let everyone who sees the book see a file one added to it, or take that back: `{ shared }`. 400 for what came with the book. |
+| PUT `/editions/:id/hiding` | `Edition` | Hide a file someone else shared on one's own book, or show it again: `{ hidden }`. |
+
+None of these takes an access token: only someone in the app decides who sees what.
+
+- `BookSummary.shared?`: true when everyone on the server sees it. `BookSummary.sharedBy?: { id, name }`: whose it is, when it's someone
+  else's. A name on something shared is all that people learn of each other: no list, no address.
+- `BookSummary.addedAt` of someone else's book is when they shared it, if that is later. So a book that was just shared is new to
+  everyone else, in `recentlyAdded` and with `sort=added`.
+- `Edition.addedBy?: { id, name }`: who added it to a book that isn't theirs, for everyone but them. `Edition.yours?`: true for them. `Edition.shared?`:
+  true when they share it. `canChangeBook` and `canChangeEdition` in `packages/shared` say what to offer; the server answers 403 to the rest.
+- `GET /books` takes `whose` (`mine`, or `shared` for all that everyone sees, one's own too) and `sharedBy` (a person's id). Someone who shares
+  nothing answers like an id that doesn't exist.
+- `LibraryHome.ownCount?`: how many of `total` are one's own. `LibraryHome.sharing?: { id, name, bookCount }[]`: everyone who shares books.
+- `GET /events`: `library` events with the reasons `book_shared` and `book_unshared`. Without a `bookId` it's about several books. Whoever saw a book or file
+  before a change hears of it, and whoever sees it after.
 
 ### Added at level 6
 
@@ -92,12 +118,12 @@ doesn't exist. Routes for whoever runs the server answer 403 `forbidden` to ever
 
 ### Added at level 3
 
-For books that someone else shares ([#41](https://github.com/oddrationale/carrel/issues/41)). Nothing can be shared yet, so
-one person on a server sees no difference.
+For books that someone else shares ([#41](https://github.com/oddrationale/carrel/issues/41)). Sharing itself
+came at level 7.
 
 - `Edition.hidden?`: true when someone else added the edition to the reader's own book and the reader hid it. Only they and
   whoever added it still get it. It doesn't open by itself, isn't searched, and doesn't count for the book's place, formats
-  or read-along. There is no endpoint that hides an edition yet.
+  or read-along.
 - `Edition.hiddenByOwner?`: true for whoever added an edition to someone else's book, when the book's owner hides it. Nobody
   else gets it. It is there to mark the edition quietly on their own view; no message is sent.
 - A deck also goes by its book's id: `GET /decks/:id`, `?deckId=` of `/review/next` and `deckId` in `POST /review/:cardId`
@@ -105,7 +131,7 @@ one person on a server sees no difference.
   UUID), and `GET /decks/:id` with it answers an empty deck, so there is somewhere to make that card. After it, `deck.id` is
   the new deck's own; the book's id keeps working.
 - `POST /books/:id/editions`, `/books/:id/derived` and `POST /cards` work on a book someone else shares. What is added belongs
-  to whoever added it, and is private. Only editions can be shared later; notes and cards never are. An edition someone added to another's book can be changed, removed and made a book of
+  to whoever added it, and is private. Only editions can be shared; notes and cards never are. An edition someone added to another's book can be changed, removed and made a book of
   its own (`POST /editions/:id/separate`) by them only.
 - `GET /progress/:editionId` answers `null` for an edition the reader can't open any more. The place is kept.
 
