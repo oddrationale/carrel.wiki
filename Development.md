@@ -122,6 +122,8 @@ The scripts use Docker when it works without sudo and Podman otherwise; set `CON
 | `apk:eas` | Build the release APK on Expo Build (EAS) and download it to `dist-apk/`; `-- preview` for the preview profile |
 | `update` | Publish an over-the-air update (EAS Update) to the production channel: `mise run update -- "message"` |
 
+`apps/web/e2e/iphone.mjs` opens every web screen at an iPhone's size in Playwright's WebKit and reports things under the notch or the home indicator, sideways scrolling and fields that make iOS zoom in. It isn't part of `mise run setup`: WebKit is a large download and needs system libraries that Playwright only supports on Ubuntu and Debian (`playwright-core install webkit`). It isn't Safari. Sound with the screen locked, the lock screen's buttons, calls, the keyboard and iOS's own gestures need a real iPhone.
+
 ## Checks: format, lint and type-check
 
 The JavaScript toolchain is [Vite+](https://viteplus.dev) (`vp`), pinned in `mise.toml` and as the root `vite-plus` devDependency; mise still manages Node and pnpm.

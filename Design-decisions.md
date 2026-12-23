@@ -35,6 +35,12 @@ The prototype also has an AI librarian, a cost approval sheet, job cards for mak
 - Library: large title "Library", search field (pinned while a query is active), chips "All books", "On this phone", "Shelves", "Authors"; shelves "Continue" (progress bars + downloaded glyph) and "Recently added" ("All 412 ›"). Search results: "Books · N" then "In the text · N" under a small book subheader, rows show "Chapter 1", "Show all N passages"; a single empty state when nothing matches.
 - All books: a gallery (default) or a list, sorted by title, author, recently added or recently opened; both choices are remembered. The whole library loads, not a page of it. Sorted by title or author, a letter strip down the right edge jumps through it.
 - Settings: Home server (connected dot), Library (Sources with "2 need a look" badge, Downloads), Study (New cards a day, Export to Anki), Agents (Connections), App (Appearance: System / Light / Dark), "Carrel 0.1 · open source, MIT licence".
+- **iPhone.** On iPhones and iPads Carrel is the web app, added to the home screen from Safari.
+  - In Safari the library shows one calm card, "Carrel can have its own icon on your home screen.", with "Show how" and ✕. ✕ closes it for good. The same steps are in Settings → App → Home screen. Neither shows in the home-screen app or on other devices.
+  - The steps use the words iOS uses: Share, Add to Home Screen, Open as Web App, Add.
+  - Bars, sheets, player and reader stay clear of the notch and the home indicator, and the area behind the clock takes the colour of the page (the reader's too).
+  - On the lock screen the skip buttons are 15 seconds: iOS decides that. In the app they stay 30.
+  - A swipe from the screen's left edge belongs to iOS and goes back. The place is saved first.
 - Sources: "Needs a look · 2" first (single-line title, warning-coloured reason with icon, source caption, trailing text button "Merge" / "Find details"), then "Folders" (watched folders, Add a source, Scan now), then "Added this week".
 - **When versions don't fit.** Nobody is asked to update unless something wouldn't work. The Android app then shows one calm full screen in place of the app: the logo, "Please update Carrel", and what to do.
   - While it looks for an update: "Your server has been updated and needs a newer app. Getting it now…"
