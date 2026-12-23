@@ -70,6 +70,10 @@ mise run worktree:clean -- --gone    # leftovers of worktrees already deleted
 
 The main checkout uses ports 3000 and 5173 and the `carrel-dev-pg` container on 55432. Each worktree gets a slot from 1 to 99, picked from its path: the server is on `4000 + 10 × slot` and the web app on the next port. Its database is in `carrel-worktrees-pg` (port 55431), which all worktrees share. `worktree:clean` deletes the worktree's database and `data/` folder, and refuses to run in the main checkout.
 
+In T3 Code, the Carrel project's setup script runs `mise trust && mise run worktree` in each new worktree and sweeps up after deleted ones, so you don't need to run it yourself. Run it by hand in worktrees made any other way. Before removing a worktree, use the "Clean up worktree" action (`mise run worktree:clean`).
+
+**Outside contributors:** setting up a worktree runs that branch's install and build scripts on your machine. Before opening a thread on an outside contributor's branch or PR, read their changes to `mise.toml`, the `package.json` files and `scripts/`, or use the main checkout.
+
 Browsers share cookies between ports, so signing in to one `localhost` server signs you out of another. Open `http://<any-name>.localhost:<port>` to keep them apart.
 
 ### The dev database
