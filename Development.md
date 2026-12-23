@@ -117,6 +117,7 @@ The scripts use Docker when it works without sudo and Podman otherwise; set `CON
 | `emulator:ui` | Read or tap the app on the emulator over adb (see [Android emulator](#android-emulator)) |
 | `emulator:take`, `emulator:release` | Reserve the one emulator for this checkout, or let others use it |
 | `admin` | Check a running server's settings, access tokens and jobs (see [Checking a running server](#checking-a-running-server)) |
+| `check:live` | Look at the live server in a headless browser without changing anything on it (see [Looking at a live server in a browser](#looking-at-a-live-server-in-a-browser)) |
 | `apk` | Build the release-signed APK locally into `dist-apk/` |
 | `apk:eas` | Build the release APK on Expo Build (EAS) and download it to `dist-apk/`; `-- preview` for the preview profile |
 | `update` | Publish an over-the-air update (EAS Update) to the production channel: `mise run update -- "message"` |
@@ -145,9 +146,9 @@ mise run test
 This builds the shared packages, then runs every package's tests at the same time (about 20 s). The reader's browser tests remember a pass until something they use changes; `mise run test:fresh` runs them all again. They open two public-domain books, downloaded once into `~/.cache/carrel/test-books`.
 
 - **Server** (`apps/server`): Vitest through `vp test run`. The API test starts a throwaway Postgres container, so Docker or Podman must be available. The migration tests start from older schemas, and a backup made with an older one is restored and brought up to date.
-- **Reader** (`packages/reader`): rendering, read-along, pages, and books that try to do more than be read, in headless Chromium and with the server's own content policy (installed by `mise run setup:browser`).
+- **Reader** (`packages/reader`): rendering, read-along, pages, books that try to do more than be read, and chapters that are still loading while the page changes size, in headless Chromium and with the server's own content policy (installed by `mise run setup:browser`).
 - **API client** (`packages/client`): Vitest for the version check, against made-up answers.
-- **Admin CLI** (`apps/admin`): Vitest against a fake server; no network.
+- **Admin CLI** (`apps/admin`): Vitest against a fake server; no network. One test runs headless Chromium behind the live check's guard, and shows that saves made while a tab closes don't get through.
 
 ## CI and releases
 
@@ -241,6 +242,37 @@ CARREL_PASSWORD='your password'
 ```
 
 The CLI signs in once and keeps that session's token in `admin-session.json` in the same folder, because the server allows only five sign-ins a minute. It shows up as "Carrel admin CLI" among your sessions.
+
+## Looking at a live server in a browser
+
+`mise run check:live` opens a running server in a headless browser, looks at the main pages, and proves that it changed nothing. Run it after each release. It takes about a minute.
+
+```sh
+mise run check:live                # book titles are left out of the output
+mise run check:live -- --titles    # say which books were opened
+```
+
+**This is the only way to check a live server in a browser.** The web app saves your place when a tab closes. Playwright's own request blocking doesn't see those requests, so a check that relied on it moved real reading places.
+
+What it looks at:
+
+- the library with its covers, a book page, an ebook, a fixed-layout ebook, an audiobook that has to really play, and a narrated book reading along (a kind the library doesn't have is skipped);
+- study, settings, connections and backups;
+- errors in the console and on the pages;
+- `/healthz`, and that `/mcp` refuses a call without a token.
+
+How it stays harmless:
+
+- **A guard outside the page.** The browser's only way out is a small proxy on your computer. It passes on `GET` and `HEAD`, and exactly the requests to sign in and sign out. It refuses everything else with status 423, including WebSockets and every other address. The guard also keeps the session: the browser never gets the cookie or the token.
+- **Proof.** It reads every saved place through the API before it opens a book and again after the last tab has closed. It fails loudly if a place in one of the opened books differs. A change in another book is only mentioned, because you may be reading at the time. It prefers books you haven't opened for a few days.
+- **What it does change.** Only its own session, which it ends by signing out. Reading a book's details also gives the book an empty deck if it has none, as opening it in the app does; books get one when they are added, so normally nothing happens.
+- **It cleans up.** It closes every tab and signs out, also after a failure or Ctrl+C. Its session is called "Carrel live check".
+
+It ends with a list of what passed and failed, and exits with 1 if anything failed. It uses the same address and login as `mise run admin` and never prints them. Screenshots go to `data/live-check/`, which git ignores. They show your library, so don't share them.
+
+If the first two lines (`healthz` and `mcp without a token`) fail and the rest passes, the server was still restarting. Run it again.
+
+To look at something else, add it to `apps/admin/src/live/walk.ts` rather than writing a separate script. Try it on your dev server first by setting `CARREL_URL`, `CARREL_EMAIL` and `CARREL_PASSWORD`.
 
 ## Deploying from the terminal
 
