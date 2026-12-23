@@ -105,7 +105,7 @@ Postgres and the library files are all the state there is. The schema is in `app
 
 Every book has an owner (`books.owner_id`), and so do places, shelves, personal settings, source folders and what needs a look (`user_id`). An edition came with its book unless `editions.added_by` says that someone else added it. `books.shared_at`, and `shared_at` and `hidden_at` on editions added by someone else, are for sharing; nothing sets them yet, so everything is private. Transcripts and read-along are seen by whoever sees every edition they were made from.
 
-Decks and notes belong to whoever made them (`owner_id`), on any book they can see. They are private, and `shared_at` on them is for sharing; nothing sets it yet either. A shared deck comes up for study for everyone who sees the book. Only its maker can reword or delete its cards. Each person has at most one deck per book, made with their first card (or when they open or import a book of their own).
+Decks and notes belong to whoever made them (`owner_id`), on any book they can see, and are private. Flashcards are never shared ([#41](https://github.com/oddrationale/carrel/issues/41)); nothing sets `shared_at` on a deck. `shared_at` on a summary or other note is for sharing; nothing sets it yet either. Each person has at most one deck per book, made with their first card (or when they open or import a book of their own).
 
 How a card goes for someone is always theirs alone: its schedule and whether it is put aside (`card_states`), their reviews (`card_reviews.user_id`), and so also undo, statistics and new cards a day. A card without a row in `card_states` is new to that person. The schedule columns on `cards` are from before, no longer used, and stay until a later clean-up.
 

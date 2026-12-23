@@ -171,10 +171,9 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   audio). The client writes the sentence ("You listened further · Jump to …"). Shown when the lead is > 1% of
   the book; without an alignment the conversion is by fraction (ebook fraction = share of extracted text).
 - **Decks**: `BookDetail.deck` is the reader's own deck, and its `id` is always set. For a book someone else added it is
-  the nil UUID (`00000000-…`) until the reader's first card, and can't be opened. `GET /decks` lists only decks with cards:
-  one's own and those shared with one. Schedules, due counts, reviews and statistics are always the reader's own. Rewording or
-  deleting someone else's card answers 403; `suspended` in `PATCH /cards/:id` only puts it aside for oneself,
-  and no longer changes the card's `updatedAt`.
+  the nil UUID (`00000000-…`) until the reader's first card, and can't be opened. `GET /decks` lists only one's own decks
+  with cards: flashcards are never shared. Schedules, due counts, reviews and statistics are always the reader's own.
+  `suspended` in `PATCH /cards/:id` no longer changes the card's `updatedAt`.
   `due` counts (deck, book, study summary) include new cards still allowed today.
 - **Review**: Again schedules the card 10 minutes out (learning/relearning); other grades use FSRS (90%
   retention, no fuzz). `GET /review/next` serves due cards first, then new cards up to the daily limit; it never
