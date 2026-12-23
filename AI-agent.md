@@ -4,6 +4,8 @@ The design for Carrel's AI: agents that use the library app as a tool. Decided i
 
 **MCP first.** Every AI feature is first built and proven with an outside agent, such as Claude Code or Codex, connected to Carrel's [MCP server](#mcp-server). Carrel serves the tools, the skills and the long-running tasks; the outside agent brings the model, runs the skills and pays for its own AI work. The built-in librarian is built on the same MCP server and the same skills (decided on 2026-12-21); its first version is [built](#the-built-in-librarian).
 
+> **The librarian is on hold** (2026-12-22). The reading and listening apps come first, so servers leave it out unless they set `LIBRARIAN=true`: its service doesn't run and the apps show nothing of it. The code, its tests and this design stay for when work on it resumes. See [Deploying → The librarian](Deploying#the-librarian-optional).
+
 ## The idea
 
 Carrel splits into two layers.
@@ -172,7 +174,7 @@ Each stage ends with something the owner can use. Issue numbers link to GitHub.
 3. **Audio skills over MCP.** Built: the transcription, read-along and narration skills, and the work files their scripts use. Next: the spending dashboard. Transcription ([#29](https://github.com/oddrationale/carrel/issues/29)), read-along sync ([#30](https://github.com/oddrationale/carrel/issues/30)) and narration ([#70](https://github.com/oddrationale/carrel/issues/70)) as skills with scripts, and the spending dashboard ([#74](https://github.com/oddrationale/carrel/issues/74)). Meaning search ([#34](https://github.com/oddrationale/carrel/issues/34)) can run alongside. *Gate:* an audiobook narrated and synced entirely through Claude Code, and read-along working on books owned in both forms.
 4. **The built-in librarian** ([#28](https://github.com/oddrationale/carrel/issues/28)). [Built](#the-built-in-librarian): the agent service on the same MCP server and skills ([#62](https://github.com/oddrationale/carrel/issues/62)), the chat API ([#63](https://github.com/oddrationale/carrel/issues/63)) and chat ([#32](https://github.com/oddrationale/carrel/issues/32)), memory ([#68](https://github.com/oddrationale/carrel/issues/68)), and the key and model settings (part of [#36](https://github.com/oddrationale/carrel/issues/36)). Next: the sandbox and egress proxy ([#66](https://github.com/oddrationale/carrel/issues/66), [#67](https://github.com/oddrationale/carrel/issues/67)), AI buttons ([#72](https://github.com/oddrationale/carrel/issues/72)), then voice ([#82](https://github.com/oddrationale/carrel/issues/82), [#83](https://github.com/oddrationale/carrel/issues/83)) and the managed profile ([#75](https://github.com/oddrationale/carrel/issues/75)). The AI setting and the provider key come back to the app here, for the built-in librarian.
 
-**Settings.** Settings has **Librarian** (the switch, the key, the model, the name, the memory) and **Agents → Connections** (the MCP address, connected apps, recent changes by agents, access tokens). The settings, voice and narration endpoints of the old narration job keep answering for installed Android apps ([API changes](API-changes#narration-and-read-along)).
+**Settings.** Settings has **Librarian** (the switch, the key, the model, the name, the memory) and **Agents → Connections** (the MCP address, connected apps, access tokens, recent changes by agents). The settings, voice and narration endpoints of the old narration job keep answering for installed Android apps ([API changes](API-changes#narration-and-read-along)).
 
 ## Library model
 

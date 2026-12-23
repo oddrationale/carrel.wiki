@@ -12,14 +12,14 @@ Throughout this page, `carrel.example.com` stands for your domain and `your-serv
 
 ## What runs
 
-`docker-compose.yml` in the repository defines four services:
+`docker-compose.yml` in the repository defines three services, and a fourth for the [librarian](#the-librarian-optional):
 
 | Service | What it does |
 |---|---|
 | `postgres` | Postgres 17 with pgvector (`pgvector/pgvector:pg17`). Holds the catalog, progress, cards, search index and job queue. |
 | `server` | The API, the web app and the reader bundle on port 3000. Runs database migrations on start. Health check: `GET /healthz`. |
 | `worker` | Imports, scans and backups. Same image as the server, started with the `worker` role. |
-| `agent` | The built-in [librarian](AI-agent#the-built-in-librarian). Same image, started with the `agent` role; about 140 MB of memory. It has no volumes and no public port, and does nothing until the owner turns the librarian on. |
+| `agent` | The built-in [librarian](AI-agent#the-built-in-librarian). Same image, started with the `agent` role; about 140 MB of memory. It has no volumes and no public port. Only started with `COMPOSE_PROFILES=librarian`. |
 
 The image is built from the repository's `Dockerfile` (Node 24 with ffmpeg, and the Postgres 17 client tools for backups). There is no published image yet, so the first deploy builds it on the server.
 
@@ -46,8 +46,10 @@ Settings come from a `.env` file next to `docker-compose.yml` (Dokploy has an En
 | `TZ` | No | Time zone for "today" in study stats and the new-cards-a-day limit. Default `UTC`. |
 | `WATCH_POLLING` | No | `true` if new files in the sources folder aren't noticed (network shares, some Docker setups). |
 | `LOG_LEVEL` | No | `debug`, `info` (default), `warn` or `error`. |
+| `LIBRARIAN` | No | `true` offers the built-in [librarian](#the-librarian-optional). Default `false`: the apps show nothing of it. |
+| `COMPOSE_PROFILES` | No | `librarian` starts the librarian's `agent` service. |
 | `OPENROUTER_API_KEY` | No | The librarian's key, used instead of one saved in Settings. The librarian stays off until the owner turns it on. |
-| `AGENT_URL` | No | Where the librarian's service is. Set it empty (`AGENT_URL=`) to leave the librarian out; then the `agent` service can go too. |
+| `AGENT_URL` | No | Where the librarian's service is, when `LIBRARIAN=true`. The compose file sets it. |
 | `BACKUP_CRON` | No | When the worker backs up the database, as a cron in `TZ`. Default `0 3 * * *` (03:00 every day); `off` turns automatic backups off. See [Backups](#backups). |
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` | No | How many daily and weekly backups to keep. Default 7 and 4. |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | No | An S3-compatible bucket for off-server copies of each backup. Also `BACKUP_S3_REGION` (default `auto`), `BACKUP_S3_PREFIX` (default `carrel/`) and `BACKUP_S3_PATH_STYLE` (default `true`). |
@@ -111,11 +113,12 @@ docker compose exec server sh scripts/fetch-samples.sh /data/sources
 
 ## The librarian (optional)
 
-Carrel has a built-in AI librarian that answers questions about your books, makes flashcards and writes notes. It is off until you turn it on.
+Carrel has a built-in AI librarian that answers questions about your books, makes flashcards and writes notes. It is on hold while the reading and listening apps come first, so it is left out by default (since 2026-12-22).
 
-1. Make a key at [openrouter.ai](https://openrouter.ai/settings/keys), and give it a credit limit there: that is what caps the cost.
-2. In Carrel, open **Settings → Librarian**, turn it on and paste the key. It is checked and stored encrypted.
-3. Pick a model if you like; each shows its price. Settings shows what the chats cost this month.
+1. Set `LIBRARIAN=true` and `COMPOSE_PROFILES=librarian` in `.env` and deploy again.
+2. Make a key at [openrouter.ai](https://openrouter.ai/settings/keys), and give it a credit limit there: that is what caps the cost.
+3. In Carrel, open **Settings → Librarian**, turn it on and paste the key. It is checked and stored encrypted.
+4. Pick a model if you like; each shows its price. Settings shows what the chats cost this month.
 
 While it is on, the passages it reads to answer you are sent to OpenRouter and the model's provider. The reverse proxy must not buffer responses for long: answers stream, with a sign of life every 15 seconds.
 

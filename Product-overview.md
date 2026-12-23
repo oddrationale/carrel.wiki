@@ -381,7 +381,7 @@ Scheduling uses FSRS, aiming for 90% recall by default and tuning itself to your
 
 ## AI librarian
 
-> Built in December 2026 for the most part; how it works is on [AI agent](AI-agent#the-built-in-librarian). Not built yet: asking from a selected passage or the player, highlights, voice, saving an answer as a note with one tap, and starting conversions. There is no monthly limit: the key's own credit limit caps the cost.
+> On hold and hidden by default since 2026-12-22 (see [AI agent](AI-agent)). Built in December 2026 for the most part; how it works is on [AI agent](AI-agent#the-built-in-librarian). Not built yet: asking from a selected passage or the player, highlights, voice, saving an answer as a note with one tap, and starting conversions. There is no monthly limit: the key's own credit limit caps the cost.
 
 The librarian is an assistant inside the app that knows your library and where you are in it. It answers from the books themselves and cites the passages it used, each a link back to the text or audio.
 

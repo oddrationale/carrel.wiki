@@ -44,11 +44,11 @@ mise run samples             # optional: a small public-domain library in data/s
 ## Running Carrel locally
 
 ```sh
-mise run dev                 # Postgres container + server, worker and librarian on http://localhost:3000
+mise run dev                 # Postgres container + server and worker on http://localhost:3000
 mise run dev:web             # optional: Vite dev server for the web app with hot reload
 ```
 
-`mise run dev` starts the dev database, then runs the server, the worker and the librarian's service in one watching process against it, with:
+`mise run dev` starts the dev database, then runs the server and the worker in one watching process against it (with `LIBRARIAN=true mise run dev`, the librarian's service too), with:
 
 - the database at `postgres://carrel:carrel@localhost:55432/carrel`;
 - `PUBLIC_URL=http://localhost:3000` and a dev-only session secret;
@@ -80,7 +80,7 @@ The scripts use Docker when it works without sudo and Podman otherwise; set `CON
 | `setup:browser` | Download the headless Chromium used by the reader test and web screenshots |
 | `setup:android` | Install the Android SDK packages and the `carrel-test` emulator (into mise's `ANDROID_HOME`); `WITH_EMULATOR=0` skips the emulator |
 | `samples` | Download a small public-domain sample library into `data/sources` (`SAMPLES_SMALL=0` for all of it) |
-| `dev` | Run the server, worker and librarian on http://localhost:3000 against the dev database |
+| `dev` | Run the server and worker on http://localhost:3000 against the dev database |
 | `dev:web` | Run the web app's Vite dev server (proxies the API to :3000; start `mise run dev` too) |
 | `db`, `db:down`, `db:reset`, `db:psql` | Manage the dev Postgres container (see above) |
 | `check` | Format check, lint and type-check the whole repo in one pass (`vp check`); `--fix` to fix |
