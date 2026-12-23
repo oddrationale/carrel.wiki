@@ -18,6 +18,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 3 | December 23, 2026 | [A hidden edition, and a deck by its book's id](#added-at-level-3) |
 | 4 | December 23, 2026 | [Signing in by email, and passwords on or off](#added-at-level-4) |
 | 5 | December 23, 2026 | [A time zone per person](#added-at-level-5) |
+| 6 | December 23, 2026 | [People, invitations, codes for another device, and adding books by upload](#added-at-level-6) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -28,6 +29,36 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 6
+
+More than one person on a server ([#41](https://github.com/oddrationale/carrel/issues/41)). Every route says who may use it; what someone may not see answers like something that
+doesn't exist. Routes for whoever runs the server answer 403 `forbidden` to everyone else.
+
+| Method & path | Returns | Why |
+|---|---|---|
+| GET `/people` | `{ people: PersonOnServer[], invitations: Invitation[], canSend }` | Who has an account (removed people too, with `removedAt` and `keptUntil`), and invitations nobody has accepted. For whoever runs the server, like the next five. |
+| DELETE `/people/:id` | `{ ok }` | Remove someone: signed out at once, deleted after 30 days. 409 `runs_server` for whoever runs the server. |
+| POST `/people/:id/restore` | `{ ok }` | Bring them back. 409 `too_late` once their things are being deleted. |
+| POST `/people/:id/sign-in-link` | `OneTimeCode` | A link and code (`{ code, link, expiresAt }`) for someone who can't sign in. Works once, for 24 hours. They are told. |
+| POST `/invitations` | `{ invitation, code? }` | Invite someone: `{ name, email?, send? }`. With `send` it is mailed and the answer has no code. 409 `email_taken`, `already_invited`, or `too_many` with 20 open; 400 `email_needed` when the server can't send email and no address is given, 502 `email_failed`. |
+| DELETE `/invitations/:id` | `{ ok }` | Take it back. |
+| POST `/auth/invitation` | `InvitationDetails` | What someone with an invitation is asked for (`{ code }`). Looking doesn't use it up. 400 `bad_code` for any code that doesn't work, whatever the reason. |
+| POST `/auth/invitation/email` | `{ request }` | Send a 6-digit code to the address they want to use (`{ code, email, request? }`). |
+| POST `/auth/invitation/accept` | `AuthResponse` | Make the account and sign in: `{ code, name, email, emailCode?, password?, deviceName?, kind? }`. |
+| POST `/auth/device-code` | `OneTimeCode` | A code to sign in on another device of one's own, for 15 minutes. It goes into `POST /auth/code`, without a `newPassword`. |
+| POST `/auth/help-seen` | `{ ok }` | Put away the note about a sign-in link, on this device. |
+| POST `/books` | `{ book?, job? }` | Add uploaded files as a book: `{ files }`, one ebook file, or an audiobook's files in order. Many or large files are added by a job. |
+
+- `User.role?`: `owner` or `member`. An answer without it comes from an older server, which has only an owner.
+- `MeResponse.helpedAt?`: when whoever runs the server made a sign-in link for this account. Apps show it until it's put away.
+- `Source.person?`: whose library its books go to; `POST /sources` takes `personId?`. 409 `overlaps` when the folder is inside, or contains,
+  another person's.
+- `PUT /auth/passwords` takes `leaveOut?`: the ids of everyone without a confirmed address, when turning passwords off. 409
+  `people_left_out` when someone is missing from it.
+- `POST /uploads` answers 413 `too_much_waiting` to a member with too much waiting, and 507 `disk_full` when the server's disk is nearly
+  full. Imports answer 429 `too_many_jobs` to a member with 50 waiting.
+- `GET /events`: a `library` event with the reason `helped` tells the person themselves that a sign-in link was made.
 
 ### Added at level 5
 

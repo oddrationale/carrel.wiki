@@ -1,6 +1,6 @@
 # Deploying
 
-How to run your own Carrel server with Docker Compose or Dokploy, and how to build and ship the Android app. Carrel is single-user: one server holds one owner's library.
+How to run your own Carrel server with Docker Compose or Dokploy, and how to build and ship the Android app. One person runs a server, and can [invite others](#inviting-people), each with a library of their own.
 
 Throughout this page, `carrel.example.com` stands for your domain and `your-server` for your server's SSH name. Replace both.
 
@@ -103,6 +103,24 @@ docker compose exec server node apps/server/dist/index.js sign-in-link
 
 It prints a link and a code. Open the link, or type the code under **Use a one-time code** on the sign-in page or in the Android app. The page also lets you choose a new password, which signs out your other devices (not when [passwords are turned off](#turning-passwords-off)). The code works once, for 15 minutes, and a newer one replaces it. Anyone who has it can sign in as you, so don't share it. In Dokploy, run the part from `node` on in the server container's terminal.
 
+## Inviting people
+
+**Settings → People** is where whoever runs the server invites others. It works with and without [email](#email-optional).
+
+1. Press **Invite someone** and type their name. Without email set up, also type the address they'll sign in with; Carrel never writes to it.
+2. Send them the link or the code yourself, or let Carrel mail it. It works once, for 7 days. Whoever accepts it first gets the account, so send it to them alone. You can take it back until it's used.
+3. They choose a name and a password (or confirm their address, when passwords are off), and see how to get Carrel on their phone.
+
+Everyone has a library of their own, with their own places, cards, notes, statistics and connections. Nobody sees anyone else's, and books can't be shared yet. People you invite add books by uploading them in a browser. You can also give someone a source folder: put it beside your own, not inside it, and choose the person when you add it. Carrel looks for new books there as it does in yours. If your whole sources folder is one source, as setup makes it, remove that source first and add its subfolders one by one; books already in your library stay there.
+
+**What you can reach.** Carrel shows you nobody else's books, but whoever runs a server can always open its files, database and backups. People are told that before they accept.
+
+**When someone can't sign in**, make them a link on the People page. It works for 24 hours. They're told that you made one.
+
+**Removing someone** ends their sessions, agents and links and cancels waiting imports. An import already running can finish. Their library stays private for 30 days (720 hours). Bring them back before the deadline and they can sign in and connect their agents again. After that, a daily task deletes the account and private data for good. Downloads on their devices, files in source folders and older backups stay where they are.
+
+**Room on the disk.** Libraries have no size limit. Each member may have 20 GiB uploaded and waiting, and 50 imports in the queue. Carrel tries to keep 2 GiB free for other work when members upload or add files. Keep an eye on disk space, especially during scans and backups. The People page shows how much room each person's books take.
+
 ## Email (optional)
 
 Carrel works without email: you sign in with a password, and `sign-in-link` helps when you can't. With email set up, you can sign in with a 6-digit code or a link from an email instead, and turn passwords off if you like.
@@ -129,11 +147,11 @@ Keep the password out of version control. The connection is always encrypted and
 
 After the redeploy, open **Settings → Devices and password** and press **Send a test email**. Enter the code from it, and your address is confirmed: from then on the sign-in page offers **Email me a code instead**. Until then nobody can sign in with an email to it.
 
-Carrel sends at most 90 emails in 24 hours, which fits the free plans that allow 100 a day. At most 50 of those can be asked for by people who aren't signed in and ask from a place Carrel doesn't know.
+Carrel sends at most 90 emails in 24 hours, which fits the free plans that allow 100 a day. At most 50 of those can be asked for by people who aren't signed in and ask from a place Carrel doesn't know. Five of the 90 are reserved for signing in from a browser the server owner has used before.
 
 ### Turning passwords off
 
-Once you have signed in by email, **Settings → Devices and password** has **Turn passwords off**. Everyone then signs in with a code by email, and passwords are refused everywhere. Devices that are signed in stay signed in. An Android app that hasn't been updated yet only knows passwords: if it has to sign in, close it and open it again until it offers a code by email.
+Once you have signed in by email, **Settings → Devices and password** has **Turn passwords off**. Everyone then signs in with a code by email, and passwords are refused everywhere. If anyone has no confirmed address, Carrel first says who: they stay signed in where they are, but can't sign in again until you make them a link. Devices that are signed in stay signed in. An Android app that hasn't been updated yet only knows passwords: if it has to sign in, close it and open it again until it offers a code by email.
 
 If email stops working:
 
@@ -205,6 +223,10 @@ Since the update that gives decks, cards, reviews and notes their owners and eac
 
 The update after it adds a table for one-time codes (migration `0016`). An older version runs on the updated database as it is, and ignores that table. The one after that adds what signing in by email needs (migration `0017`). An older version runs on that too, and takes passwords again, also when they were turned off. Only to go back to before `0015`, run `apps/server/drizzle/undo/0017.sql` and then `0016.sql` first, the same way. `0017.sql` forgets which addresses were confirmed and that passwords were turned off.
 
+The update that lets you invite people is migration `0018`. Leave it in place if you have to go back one version. The database still refuses a new session for a removed person. The previous server may send them email or show an error when they try to sign in. **Keep the old worker stopped while anyone is removed.** It can scan their folders and empty their trash. Use the new version to bring them back or let cleanup finish before going back to normal operation.
+
+To undo the migration, stop the server and worker first. Run `apps/server/drizzle/undo/0018.sql` before `0017.sql`. It refuses while anyone is removed. It discards unused invitations and device codes, the record of who saw a help notice and pending folder cleanup. Make a full backup first.
+
 The `0015` script refuses, and changes nothing, once someone has cards, reviews or notes on another person's book: the older version would mix them up. Then only a backup from before the update goes back. Updating again later works as usual.
 
 ## Keeping books in a bucket
@@ -245,6 +267,23 @@ Set the four `BACKUP_S3_*` variables (endpoint, bucket, access key ID and secret
 3. Redeploy, then press **Back up now**. The backup row says "Copied off the server", or shows the upload error.
 
 A bucket lifecycle rule that keeps object versions for a while protects the copies from being deleted by mistake.
+
+### Recovering from a mistaken deletion
+
+If someone was removed in the last 30 days, use **People → Bring back**. If cleanup has begun, stop **both the server and the worker** and preserve a copy of the current database and files. Reversing a migration cannot bring back deleted files.
+
+1. Choose a database backup from before cleanup began, ideally before removal. Find matching copies of the library volume and any bucket objects, including older versions of objects that have been deleted. A database dump alone cannot recover book files.
+2. Use the restore procedure below in an isolated copy. Use a separate database, library volume and private bucket with the same object keys. Never connect a restored worker to the live bucket. Keep email, source folders and outside access disconnected. **Leave the worker stopped.** Start only the server for migrations and inspection.
+3. If the backup is from after removal, check that cleanup had not begun for that person (`deleting_at` is null). With the server stopped, a database administrator can reopen the recovery window for that one account. In a transaction, check the person's ID and removal time, then run the following with their UUID in place of the placeholder. Check that exactly one row changed before committing.
+
+   ```sql
+   UPDATE users SET removed_at = clock_timestamp()
+   WHERE id = '<member-uuid>' AND role = 'member'
+     AND removed_at IS NOT NULL AND deleting_at IS NULL;
+   ```
+
+   Start only the server again and use **Bring back**. This emergency step resets the start of the pause for trash. Inspect the trash before restarting the worker. If deletion had begun in that backup, choose an earlier one.
+4. Check books, downloads, notes and places before deciding what to recover. A full restore replaces everyone's later changes. Review all accounts, sessions, invitations, connections and pending deletions before allowing access or restarting the worker. A backup may restore access that was later revoked.
 
 ### Restoring
 

@@ -49,7 +49,7 @@ The rest of this page is the full design, from before AI work moved to outside a
 - Social features: public profiles, reviews, reading challenges.
 - A hosted service. There is no SaaS version, no account with the project, and no paid tier.
 - Replacing Calibre's editing tools on day one.
-- More than one user in the first version. It starts single-user, with family accounts later (see Users, privacy and data ownership).
+- More than one user in the first version. Family accounts came later (see Users, privacy and data ownership).
 - Finding or downloading books from the internet. Books come from the owner's own sources.
 
 ### Principles
@@ -554,13 +554,15 @@ One action exports the whole library's data: catalog, progress, annotations, fla
 
 ## Users, privacy and data ownership
 
-Carrel is single-owner first, with optional family accounts later. Everything personal stays on the owner's server except what they choose to send to an AI service.
+Carrel works for one person, and for a family on one server. Everything personal stays on that server except what they choose to send to an AI service.
 
 ### Accounts
 
-- An owner account with full control.
-- Optional additional users later ([#41](https://github.com/oddrationale/carrel/issues/41)), each with their own progress, annotations, flashcards and librarian chats.
-- Each person has a private library of their own, and each server has one shared library. A book shows there when the person who added it marks it as shared.
+- One person runs the server: the first account. They manage people, source folders and backups.
+- They can invite others ([#41](https://github.com/oddrationale/carrel/issues/41)), by a link or code they send themselves or by email. Each has a private library, with their own progress, notes, flashcards, statistics and connected agents.
+- Someone who is removed is signed out at once and can be brought back for 30 days. Then their private things are deleted for good.
+- Whoever runs the server can reach its files and backups. People are told so before they accept.
+- Later, each server also has one shared library. A book shows there when the person who added it marks it as shared.
 - Sign-in that is easy on mobile and stays signed in; device list with remote sign-out.
 
 ### AI and privacy
@@ -591,7 +593,7 @@ The first phase replaces a desktop ebook viewer and a folder of M4B files with o
 | Calibre's role | Carrel owns the library. Calibre and Libation folders are watched sources only. |
 | Where books live | On the server, organized by Carrel. |
 | File formats | Every format is kept, KFX included. The library is the archive and backup. |
-| Users | Single user for now; family accounts later. |
+| Users | One person runs the server and can invite others, each with a private library. Sharing books comes later. |
 | Platforms | Web and Android first. iOS, native desktop and e-ink later. |
 | AI spending | Off by default. Heavy jobs (transcription, sync, narration, conversions) need a cost ceiling approved first ("Approve up to $64" for an estimate of about $58: the estimate plus 10%, rounded up to whole dollars) and stop to ask again if they would cost more. Their charges count as they happen; Stop adds nothing and refunds nothing. Chats and AI-made cards use the monthly budget without asking. One spending total covers all of it, up to a monthly limit. |
 | When AI runs | Only on demand: transcription, read-along sync, narration, conversions, chapter names and flashcard drafts each run when asked, never automatically. |
