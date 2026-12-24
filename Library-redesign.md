@@ -1,6 +1,6 @@
 # Library redesign
 
-This is the design for the web and Android apps, decided on 24 December 2026. The web has it (steps 1 to 4 of the [build order](#build-order)). The Android app has it too, with the book page and sharing as the last part ([#220](https://github.com/oddrationale/carrel/issues/220)). Each step should be useful on its own, and reading should take no extra step. [Library redesign (#215)](https://github.com/oddrationale/carrel/issues/215)
+This is the design for the web and Android apps, decided on 24 December 2026. The web has it (steps 1 to 4 of the [build order](#build-order)). The Android app has it too (step 5). A few smaller parts are left there, as sub-issues of [#215](https://github.com/oddrationale/carrel/issues/215). Each step should be useful on its own, and reading should take no extra step. [Library redesign (#215)](https://github.com/oddrationale/carrel/issues/215)
 
 ## What was hard
 
@@ -53,7 +53,8 @@ Show **What everyone will see** at the point where a change would affect the aud
 5. Bring the same library, layouts and book page to Android after offline books and after each part has proved itself on the web. [Android redesign (#220)](https://github.com/oddrationale/carrel/issues/220), [Offline books (#20)](https://github.com/oddrationale/carrel/issues/20)
    - Built: the libraries and their shelves in one tab, covers and list, combined filters, saved views, series, search that stays where one is, and opening where one left off. All of it but the search also works without a connection. How it looks is on [Design decisions](Design-decisions#product-decisions-final).
    - Built: reading places from every device in the lists, Continue and "Recently opened".
-   - Next: the book page, sharing single files and study material, and the preview before sharing.
+   - Built: who sees each file and each thing made from a book on the book page, sharing and hiding them one by one, and what everyone will see before books are shared.
+   - Next: choosing books for a shelf in the library itself ([#297](https://github.com/oddrationale/carrel/issues/297)), several books on a shelf in one go ([#298](https://github.com/oddrationale/carrel/issues/298)), the chosen books as a list ([#299](https://github.com/oddrationale/carrel/issues/299)), the last different words ([#300](https://github.com/oddrationale/carrel/issues/300)), and asking before a merge ([#229](https://github.com/oddrationale/carrel/issues/229)).
 
 Check that a reader can shelve ten titles without searching again, explain why the same title appears on two shelves, and predict what someone else will see. Compare that prediction with the other reader’s view. Check actions at 390 pixels wide and make sure Continue takes the same number of steps.
 
