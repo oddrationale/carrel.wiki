@@ -229,7 +229,7 @@ This version takes out the built-in librarian and what was left of Carrel's own 
 
 | Migration | An older version on the changed database | To take it back |
 |---|---|---|
-| `0022` (files handed down by someone who left, and deleted files still to clear) | Works, and ignores both. Files noted for deleting stay on the disk until the newer version runs again. A file handed down while the older version runs isn't marked, so it can later go with the next owner's hidden files. (Updating again after 22 January 2027 marks older hidden files, which covers it.) | `undo/0022.sql`: forgets the marks and the list. Nothing people have is lost |
+| `0022` (files handed down by someone who left, and deleted files still to clear) | Works, and ignores both. Files noted for deleting stay on the disk until the newer version runs again. A file handed down while the older version runs isn't marked, so it can later go with the next owner's hidden files. | `undo/0022.sql`: forgets the marks and the list. Nothing people have is lost |
 | `0021` (sharing summaries and notes) | Works, and shows each to its maker alone | `undo/0021.sql`, after `0022`: who shares which is forgotten. Nothing people made is lost |
 | `0020` (counts how often who sees a book or edition changed) | Works, and doesn't use the count. The database goes on counting | `undo/0020.sql`: takes the count away. Nothing people have is lost |
 | `0019` (shelves of the shared library) | Works, and doesn't show the shared shelves. A book that someone stops sharing and shares again meanwhile is back on them | `undo/0019.sql`: makes each shared shelf a private one of whoever made it, or of whoever runs the server when the maker is gone or removed |
