@@ -345,7 +345,7 @@ APKs are built by GitHub for each release, on Expo's build service (EAS), or loc
 
 ### A new APK
 
-GitHub builds a signed APK with every release and attaches it; nothing has to be raised by hand. Native changes (new dependencies with native code, or changes to `app.config.ts`) only reach people with it.
+Every release has a signed APK attached; nothing has to be raised by hand. GitHub builds a new one when something native changed since the release before. Otherwise it attaches the earlier file again, under its own name, and the app updates itself to the release after it is first opened. Native changes (new dependencies with native code, or changes to `app.config.ts`) only reach people with it.
 
 `mise run apk:eas` builds the same on Expo's servers, if you ever need to: it downloads `dist-apk/carrel-<version>-eas.apk` and checks which key signed it. `-- preview` builds the `preview` profile (channel `preview`). Expo's free plan limits the number of builds a month. APKs from GitHub, from EAS and from your computer take the same over-the-air updates: what counts is the fingerprint, the channel and the key.
 
