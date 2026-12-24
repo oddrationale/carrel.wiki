@@ -348,6 +348,9 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   endpoints: reading the library, and, with a `write` token, adding and changing cards, shelves, editions, derived
   content, read-along and transcripts, starting a scan or a backup. Everything else (settings, tokens, sources,
   backup files, the trash, removing anything) answers 403 `forbidden`. A `read` token gets 403 for every change.
+- **What a token adds to a shared book** isn't shown to others without the person: `POST /books` and `POST /books/:id/editions` with an access
+  token add the file hidden from others when the book it lands in is the person's own and shared. `POST /editions/:id/segments` with a token
+  answers 409 `not_agreed` when others see the audiobook. The apps' own uploads work as before.
 - **File links**: `/files/:id`, `/derived/:id/content`, `/editions/:id/work-file`, `POST /uploads` and sending in pieces (`/uploads/…`) also accept `?k=<key>`, a signed link made by
   an MCP tool. It works for an hour, for that one file (an upload link takes any number of files), and stops when its
   token is revoked.

@@ -59,7 +59,7 @@ The rest of this page is the full design, from before AI work moved to outside a
 - **AI is optional and visible.** AI work is done by agents you connect, with their own models and accounts; later also by a built-in librarian that is off until you turn it on. An agent asks before paid work and says what it will cost, and what it spent is recorded on what it made. Anything the AI made, except flashcards, is labeled as such, and its sources are shown.
 - **Offline is normal, not an error.** On mobile, a downloaded book works fully without a connection, and changes sync when it returns.
 - **One place per thing.** Progress, highlights and notes for a book live with the book, not with a file or a device.
-- **Agents can add, not take away.** Through the MCP endpoint an agent can do most of what you can: look things up, and add cards, notes, shelves, editions and audio. It can't delete books, change settings or make access tokens.
+- **Agents do what you can, but never hand out access.** Through the MCP endpoint an agent with Full access can look things up, add, change, delete and share, and is told to ask you before it deletes or shares. It can't invite people, make access tokens or change how you sign in. A Read only agent changes nothing.
 - **The library is the archive.** Every imported file is kept, including formats Carrel can't open, such as KFX. The server is the long-term home and backup of everything you own.
 
 ## Open source and self-hosting
@@ -535,6 +535,7 @@ What Claude can do through it:
 | Read your annotations | "What did I highlight in Getting Things Done?" |
 | See your reading state | "What am I reading right now, and how far along am I?" |
 | Add things, with permission | "Make flashcards from my notes on chapter 3 and add them to the deck." "Add a note to this passage." "Put these five books on a 'Stoicism' shelf." |
+| Remove and share, after asking | "Delete the second copy of Dracula." "Share these three books with everyone here." |
 
 Since December 2026 the endpoint is also how agents do AI work for the library: an outside agent such as Claude Code or Codex gets Carrel's skills (flashcards, summaries and chapter notes, later transcription, read-along sync and narration) and long-running tasks through it, and adds what it makes back to the library. See [AI agent → MCP server](AI-agent#mcp-server).
 

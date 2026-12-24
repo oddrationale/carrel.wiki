@@ -78,7 +78,7 @@ See [Development](Development) for how to work in it.
 
 One codebase runs as two processes from the same image; the command picks the role (`server`, `worker`, or `all` for both in one process). They talk through Postgres and the library files, so either can restart without losing work.
 
-- **Services.** Behaviour lives in plain functions in `apps/server/src/services`. The REST API (`src/api`) and the MCP tools (`src/mcp`) are both built on them. The tools are written by hand, sized for a model, and leave out settings, sign-in and removals on purpose.
+- **Services.** Behaviour lives in plain functions in `apps/server/src/services`. The REST API (`src/api`) and the MCP tools (`src/mcp`) are both built on them. The tools are written by hand, sized for a model, and leave out sign-in and handing out access on purpose. Before a change that a person has to agree to, a tool passes a service an optional `Check`: it runs inside the transaction, once the books are locked and before anything changes ([AI agent → Asking first](AI-agent#asking-first)).
 - **The server** answers requests, streams files with HTTP range requests and conditional requests, and serves the built web app and the reader page. It queues long work instead of doing it.
 - **The worker** scans the source folders (when files change, and once a night for what that missed), imports what it finds, adds large uploads, makes backups, empties old trash, deletes unused uploads, and moves book files to a bucket when one is set up.
 - **Jobs** are rows in `jobs`, which the apps show. pg-boss does the queueing, the schedules and the retries.
@@ -103,7 +103,7 @@ Postgres and the library files are all the state there is. The schema is in `app
 
 ### Whose everything is
 
-Every book has an owner (`books.owner_id`), and so do places, shelves (except [the shared library's](#shelves-of-the-shared-library)), personal settings, source folders and what needs a look (`user_id`). An edition came with its book unless `editions.added_by` says that someone else added it. `books.shared_at`, and `shared_at` and `hidden_at` on editions added by someone else, are for [sharing](#sharing-a-book); no screen, endpoint or tool sets them yet, so everything is private, also with several people on a server. Transcripts and read-along are seen by whoever sees every edition they were made from.
+Every book has an owner (`books.owner_id`), and so do places, shelves (except [the shared library's](#shelves-of-the-shared-library)), personal settings, source folders and what needs a look (`user_id`). An edition came with its book unless `editions.added_by` says that someone else added it. `books.shared_at`, and `shared_at` and `hidden_at` on editions added by someone else, are for [sharing](#sharing-a-book). Transcripts and read-along are seen by whoever sees every edition they were made from.
 
 Decks and notes belong to whoever made them (`owner_id`), on any book they can see, and are private. Flashcards and notes are never shared ([#41](https://github.com/oddrationale/carrel/issues/41)): only files can be. `decks.shared_at` and `derived_items.shared_at` aren't used and go in a later clean-up. Each person has at most one deck per book, made with their first card (or when they open or import a book of their own).
 
@@ -138,7 +138,9 @@ A shelf with a `user_id` is that person's and private. One without is the shared
 
 ### Sharing a book
 
-The API can do this from level 7, and both apps have the screens ([#41](https://github.com/oddrationale/carrel/issues/41)). The code is in `services/sharing.ts`. Only the routes of the apps lead to it, which take no access token, and a test fails when an agent tool does. The two tools that move editions between books refuse what would change who sees something (`keepSharing` in `services/move-editions.ts`): joining a shared book with a private one, and taking out an edition that everyone sees.
+The API can do this from level 7, and both apps have the screens ([#41](https://github.com/oddrationale/carrel/issues/41)). The code is in `services/sharing.ts`. Two ways lead to it, and a test fails when there is another: the routes of the apps, which take no access token, and the agent tools in `mcp/sharing-tools.ts`, which ask the person first. Moving editions between books can change who sees them too; the agent tools for that ask when it does ([AI agent → Asking first](AI-agent#asking-first)).
+
+`hidden_at` is also set on a new file of the owner's own, when an agent added it to a shared book without the owner having been asked about that. They show it on the book page or through an agent.
 
 Whoever sees a shared book can add editions, notes and cards to it. Those are theirs and private. Only editions (the files) can be shared, one at a time; notes and flashcards stay their maker's alone. A transcript or read-along follows its editions. The book's owner can hide an edition someone shared: then only the two of them see it, and only the owner can undo that. Whoever added it is told so quietly (`Edition.hiddenByOwner`), and nobody else is. Nobody is told that someone has something private on a book, also not by "this book already has that file".
 
