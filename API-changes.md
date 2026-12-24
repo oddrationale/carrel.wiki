@@ -12,7 +12,8 @@ Each operation has a stable camelCase `operationId`, a short `summary`, and an `
 - `effect` is `read`, `add`, `change` or `delete`. Use `delete` when an operation can remove something for good or take it away from others, including by changing visibility.
 - `idempotent` says whether the same request can be repeated after success with the same intended effect. The response can differ. An interrupted upload can keep part of a piece. Check how much has arrived before sending more.
 - `access.who` is `anyone`, `person` or `owner`. The security schemes say which credentials work. For a personal access token, `access.token` is `read` (Read only or Full access), `write` (Full access), or `never`. `access.link` names the signed link’s purpose where a link works. `access.sessionInUrl` marks support for the legacy session query parameter. The same declarations drive the REST access check. Permissions for a particular book or other item still apply.
-- `peopleOnly` is a reason or `false`. People-only operations include giving out access, ending sign-ins and connections, managing source folders and server settings, and downloading backups. A route can require a session today while its action is available to agents through MCP, as with book sharing.
+- `peopleOnly` is a reason or `false`. People-only operations include giving out access, ending sign-ins and connections, managing source folders and server settings, and downloading backups. A route can require a session today while its action is available to agents through MCP, as with book sharing. ([#211](https://github.com/oddrationale/carrel/issues/211) opens those to tokens, step by step.)
+- `access.mark` is there when an access token also has to send what the person agreed to ([level 15](#added-at-level-15)).
 - The operation’s `responses` list errors a caller can act on, along with the successful responses.
 
 These additions to the document use the existing API level.
@@ -39,6 +40,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 12 | December 23, 2026 | [Shelves of the shared library](#added-at-level-12) |
 | 13 | December 23, 2026 | [PDFs open in the reader](#added-at-level-13) |
 | 14 | December 24, 2026 | [When a reading place was reached, and whose it is](#added-at-level-14) |
+| 15 | December 24, 2026 | [Previews, and removing an edition with a token](#added-at-level-15) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -49,6 +51,27 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 15
+
+A change can be looked at before it's made, and an access token can remove an edition once the person agreed
+([#211](https://github.com/oddrationale/carrel/issues/211)). How it works is on
+[Technical design → What a person has to agree to](Technical-design#what-a-person-has-to-agree-to).
+
+| What | Answer | What changed |
+|---|---|---|
+| POST `/preview` | `{ ask, mark, effects }` | New. Takes `{ operation, input }`, where `operation` is the change's `operationId`, and changes nothing. `effects` has the facts of what it would do now, `ask` whether a person has to agree first when an agent does it. Only `deleteEdition` (`{ id }`) so far. It takes a session or a Full access token, and fails where the change would. 409 `busy` when something else is changing the same book |
+| DELETE `/editions/:id` | `{ ok }` | Also takes a Full access token, with the `mark` in the header `Carrel-Agreed`. 409 `not_agreed` without it, 409 `changed` when it doesn't fit (any more). Both have the current answer of `/preview` in `error.preview` |
+| POST `/needs-a-look/:id` | | 409 `settled` when it was settled in another way meanwhile |
+| POST `/books/:id/derived` | | 400 `bad_source` also when `scope.start` or `scope.end` names an edition that isn't in the book. Before, only `sources` and `scope.editionId` were checked |
+
+- An app someone is signed in to needs no mark: it asked them itself. A mark that is sent is always checked.
+- A mark fits only for the token, connection or signed-in device that got it, and only while everything it was about is the same.
+- In the OpenAPI document, `x-carrel.access.mark` says which operations take a mark.
+- `effectWords` in `packages/shared` makes the words for a person from `effects`.
+- A note doesn't name an edition of another book. When an edition became a book of its own, what a note named there is answered again
+  once the two are joined.
+- A flashcard doesn't link to an edition that was deleted.
 
 ### Added at level 14
 

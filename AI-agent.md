@@ -75,7 +75,9 @@ Someone who only wants answers about their books should choose Read only.
 
 What deletes, or changes what other people see, does nothing on the first call. It answers with what to tell the person, and a short code. Only a second call with that code does it (`mustAgree` in `mcp/agree.ts`).
 
-- **The code** is made from the person, the tool, the books and all that the words depend on: titles, who sees them, which files there are, and the notes, transcripts and read-along on them. It is worked out again once nothing else can change the books. When anything is different by then, nothing happens and the agent has to ask again. Nothing is stored for it.
+This is moving from the tools into the services, so that it holds for the REST API too ([#211](https://github.com/oddrationale/carrel/issues/211)): see [What a person has to agree to](Technical-design#what-a-person-has-to-agree-to). Removing an edition works that way already, and the code of `remove_edition` is the mark the API gives. The other tools still ask by themselves, by the same rules.
+
+- **The code** is made from the person, which token or connection asks, the tool, the books and all that the words depend on: titles, who sees them, which files there are, and the notes, transcripts and read-along on them. It is worked out again once nothing else can change the books. When anything is different by then, nothing happens and the agent has to ask again. Nothing is stored for it.
 - **Always asked:** moving to the trash, deleting for good, removing an edition or older audio, and changing sharing.
 - **Asked only when it matters:** restoring a book that would be shared again, joining books when that moves one between private and shared, taking an edition out when something is lost by it, adding an edition or chapter audio to what others see, and deleting a shelf that everyone sees.
 - **Chapter audio** asks once for each audiobook. A yes to `add_edition` already gives the code for its chapters, so a narration doesn't stop at every one.

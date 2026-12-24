@@ -78,7 +78,7 @@ See [Development](Development) for how to work in it.
 
 One codebase runs as two processes from the same image; the command picks the role (`server`, `worker`, or `all` for both in one process). They talk through Postgres and the library files, so either can restart without losing work.
 
-- **Services.** Behaviour lives in plain functions in `apps/server/src/services`. The REST API (`src/api`) and the MCP tools (`src/mcp`) are both built on them. The tools are written by hand, sized for a model, and leave out sign-in and handing out access on purpose. Before a change that a person has to agree to, a tool passes a service an optional `Check`: it runs inside the transaction, once the books are locked and before anything changes ([AI agent → Asking first](AI-agent#asking-first)).
+- **Services.** Behaviour lives in plain functions in `apps/server/src/services`. The REST API (`src/api`) and the MCP tools (`src/mcp`) are both built on them. The tools are written by hand, sized for a model, and leave out sign-in and handing out access on purpose. A change that a person has to agree to is checked inside the transaction, once the books are locked and before anything changes: by the service itself ([What a person has to agree to](#what-a-person-has-to-agree-to)), or still by an optional `Check` that a tool passes to it ([AI agent → Asking first](AI-agent#asking-first)).
 - **The server** answers requests, streams files with HTTP range requests and conditional requests, and serves the built web app and the reader page. It queues long work instead of doing it.
 - **The worker** scans the source folders (when files change, and once a night for what that missed), imports what it finds, adds large uploads, makes backups, empties old trash, deletes unused uploads, and moves book files to a bucket when one is set up.
 - **Jobs** are rows in `jobs`, which the apps show. pg-boss does the queueing, the schedules and the retries.
@@ -270,6 +270,22 @@ At `/mcp`, over Streamable HTTP, for clients on the 2025 protocol versions and o
 - Files move through short-lived download and upload links, not through tool calls.
 - Long server work runs as MCP tasks backed by Carrel jobs.
 - Each token is limited to 600 calls a minute, and every change made with one is logged for 90 days (`token_activity`).
+
+### What a person has to agree to
+
+An agent does some things only once its person agreed. The service that makes the change enforces that (`services/effects.ts`), so it is the same for the REST API and the MCP tools. So far that is removing an edition; the rest follows in steps ([#211](https://github.com/oddrationale/carrel/issues/211)).
+
+1. Inside the transaction, with everything it names held, the service works out the facts: what is changed, who sees it, what is lost, and how to undo it. They have only what this person can see.
+2. From the facts, what was asked for and who asks, it makes a **mark**. Nothing is stored for it.
+3. Someone in the app goes on: the app asked them. A token goes on only with the mark of exactly these facts. Otherwise nothing changes, and the answer is the facts and the mark, for the agent to tell the person.
+4. A preview (`services/preview.ts`) runs the same code and always stops at this point.
+5. The line for Recent changes is saved in the same transaction. When it can't be written, nothing is changed.
+
+A mark can't prove that the person said yes, only that whoever asks was told what the change does now. Carrel itself (the worker) can't make such a change at all: every service is told who acts, the app, a token or Carrel.
+
+**Locks** are taken in one order, so that two changes never wait for each other: books by id, then the person and the token that asks, what needs a look, shelves, and what is in the books. The order is written down at `lockBooks` in `services/library.ts`.
+
+**Notes when an edition becomes a book of its own.** A note keeps the ids of the editions it was made from, also of one in another book. Only those in the note's own book are answered, and removing an edition changes only what is in its book. So a note names everything again once the books are joined.
 
 ## Sign-in
 
