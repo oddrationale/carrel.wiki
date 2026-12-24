@@ -52,6 +52,15 @@ Client support in December 2026:
 
 On a server where people share books, results say whose a book or file is, and that everyone sees it. Agents can't share, stop sharing, hide or show anything, also not by moving an edition between a shared book and a private one. What they add says who will see it.
 
+**Labels.** Every tool carries all four [annotations of the MCP specification](https://modelcontextprotocol.io/specification/2026-07-28/schema#toolannotations), because an app counts what is left out as the worst. Apps use them to decide whether to ask the person first and whether a call may be sent again. They protect nobody: the server checks every call, whatever the labels say.
+
+- `readOnlyHint`: the tool only looks things up.
+- `destructiveHint`: false only for tools that add. One that changes, moves or takes away is destructive, also when that is only one of the things it can do. A tool that keeps what was there, where the person can get at it, adds: `update_notes` keeps the old version, for example.
+- `idempotentHint`: the same call again leaves everything as it is.
+- `openWorldHint`: it reaches beyond this server. None does today.
+
+In code, a tool that changes something is registered with `ADDS` or `REPLACES` and its own `idempotentHint` (`mcp/env.ts`). `test/access-declared.test.ts` lists which tools add and which replace, so a new tool or a changed label shows in review.
+
 A read-only token doesn't see the write tools. File links work for an hour and stop when their token is revoked. Code: `apps/server/src/mcp`.
 
 ## Library model
