@@ -27,7 +27,7 @@ Carrel serves an MCP server at `/mcp` (Streamable HTTP) on the same domain as th
 - **Sign-in.** OAuth is the main way in: the owner gives the agent the MCP address from Settings → Connections (web and Android) and nothing else. Claude (claude.ai, desktop and phone), ChatGPT, Claude Code and Codex then sign in: they send the owner to an approval page that shows who is asking, which account it gets and where the browser goes next, with a choice of Read only or Full access. The connection is then listed in Connections with its last use, and disconnected there. The page also lists what agents changed in the last 90 days. Access tokens stay for scripts, for agents that can’t sign in, and for servers without an https address: the owner makes one in the same place, named, Read only or Full access, and revocable. See [Technical design → OAuth](Technical-design#oauth-for-mcp-clients).
 - **No AI calls of its own.** What an agent spends on its model or on text to speech is its own; skills record it in the provenance of what they add.
 - **Tools.** Read: search (catalog, full text, transcripts, later meaning search), a book with its editions, places and how far you are, chapter and passage text with citations (never a whole book in one call), transcripts, summaries and notes, decks and cards. With Full access: flashcards, shelves, summaries and notes with versions, edition settings, adding files, the trash, removing editions, sharing, and what needs a look. The list is under [Tools](#tools).
-- **Files go around the tool calls.** A tool returns a short-lived download link (an EPUB, an audiobook's tracks, or an edition's work file: one JSON file for scripts) or an upload link. The agent transfers the file with its own HTTP client, then calls a tool such as "add edition", "add chapter audio", "add read-along" or "add transcript" with the upload id (the two-step upload from [#58](https://github.com/oddrationale/carrel/issues/58)).
+- **Files go around the tool calls.** A tool returns a short-lived download link (an EPUB, an audiobook's tracks, or an edition's work file: one JSON file for scripts) or an upload link. The agent transfers the file with its own HTTP client, then calls a tool such as `add_book`, `add_chapter_audio` or `add_transcript_or_read_along` with the upload id (the two-step upload from [#58](https://github.com/oddrationale/carrel/issues/58)).
 - **Tasks** (the `io.modelcontextprotocol/tasks` extension). Server work that can take minutes, such as adding a large audiobook, a library scan, a backup, and later building embeddings or an export, returns a task the client polls, when the client declared the extension. Tasks are Carrel jobs, so they also show in the apps and survive a restart. Other clients get an ordinary result: the tool starts the job, returns its id, and a job-status tool reports on it. Calls without a task send progress and stay well under five minutes, Codex's default tool timeout.
 - **Skills** (the `io.modelcontextprotocol/skills` extension). The repo's `skills/` folder holds each skill in the [Agent Skills](https://agentskills.io) format (`SKILL.md`, references, scripts) and ships in the server image. The server lists every file with its SHA-256 digest. For clients without the extension, the server’s instructions name each skill’s resource to read first; the same folder is also a zip at `/api/v1/skills.zip`.
 - **Scripts run where the agent runs.** For Claude Code or Codex that's the owner's computer. Each skill lists what its scripts need (ffmpeg, Python packages). Hosts ask before running a script from an MCP skill, and Claude Code doesn't honour `allowed-tools` or `!` commands in one, so skills don't rely on them.
@@ -48,7 +48,7 @@ Client support in December 2026:
 There are two, and the person chooses when they connect an agent or make a token:
 
 - **Read only** looks things up in books, notes, shelves and cards. It changes nothing.
-- **Full access** is for what the person can do with their books in the app: also change, delete and share things. In the code and the API its scope is `write`; until version 0.8 it was called "Read and write". Which further tools agents get, and how they build on the API, is being worked out again in [#164](https://github.com/oddrationale/carrel/issues/164). Access and administration stay with people: inviting and removing them, signing out devices, approving or ending connections, and source folders.
+- **Full access** is for what the person can do with their books in the app: also change, delete and share things. In the code and the API its scope is `write`; until version 0.8 it was called "Read and write". How tools build on the API, and what comes next, is in [#164](https://github.com/oddrationale/carrel/issues/164). Access and administration stay with people: inviting and removing them, signing out devices, approving or ending connections, and source folders.
 
 The words people approve are in `packages/shared/src/connect.ts`. They change before a tool can do more, never after. What Read only doesn't mention, such as the trash, takes Full access, also only to look at.
 
@@ -73,39 +73,70 @@ Someone who only wants answers about their books should choose Read only.
 
 ### Asking first
 
-What deletes, or changes what other people see, does nothing on the first call. It answers with what to tell the person, and a short code. Only a second call with that code does it (`mustAgree` in `mcp/agree.ts`).
+What deletes, or changes what other people see, does nothing on the first call. It answers with what to tell the person, and a short code. Only a second call with that code does it (`mustAgree` in `mcp/agree.ts`). The tools say so in the same words: call without a code first, show the person the answer, stop there, and send the code only after their yes. Trials showed that without this, agents often ask in words of their own, and the yes is then to something else.
 
 This is moving from the tools into the services, so that it holds for the REST API too ([#211](https://github.com/oddrationale/carrel/issues/211)): see [What a person has to agree to](Technical-design#what-a-person-has-to-agree-to). Removing an edition or older audio, everything about the trash, and sharing work that way already: their codes come from the marks the API gives. The other tools still ask by themselves, by the same rules.
 
 When an agent does the same to several books in one go, each is checked again when it's its turn. The answer says which were done and which weren't. Recent changes has one entry for all of them, which says how many and lists each by name. It only has what the agent itself changed.
 
 - **The code** is made from the person, which token or connection asks, the tool, the books and all that the words depend on: titles, who sees them, which files there are, and the notes, transcripts and read-along on them. It is worked out again once nothing else can change the books. When anything is different by then, nothing happens and the agent has to ask again. Nothing is stored for it. A code counts for one change, and for a day at most ([how long a yes counts](Technical-design#what-a-person-has-to-agree-to)).
-- **Always asked:** moving to the trash, deleting for good, removing an edition or older audio, and changing sharing.
-- **Asked only when it matters:** restoring a book that would be shared again, joining books when that moves one between private and shared, taking an edition out when something is lost by it, adding an edition or chapter audio to what others see, changing a summary or notes that others read, and deleting a shelf that everyone sees.
-- **Chapter audio** asks once for each audiobook. A yes to `add_edition` already gives the code for its chapters, so a narration doesn't stop at every one. This code counts for longer, until who sees the book or the audiobook changes.
+- **Always asked:** moving to the trash, deleting for good (also an edition, older audio, or a shelf, private or shared), and changing sharing.
+- **Asked only when it matters:** restoring a book that would be shared again, joining books when that moves one between private and shared, taking an edition out when something is lost by it, adding or moving a file that everyone is to see (`share_with_everyone`), adding chapter audio to what others hear, and a new version of a summary or notes that others read.
+- **Chapter audio** asks once for each audiobook. A yes to `add_book` already gives the code for its chapters, so a narration doesn't stop at every one. This code counts for longer, until who sees the book or the audiobook changes.
 - **What it can't do:** the server can't tell whether the person really said yes.
 - What someone else has only for themselves is never named. Then the words are general, and the same whether there is something or not.
 
-The three tools that delete for good and the two that change sharing also carry `anthropic/requiresUserInteraction`, which makes Claude Code prompt on every call.
+`delete_for_good` and `set_sharing` also carry `anthropic/requiresUserInteraction`, which makes Claude Code prompt on every call.
 
-**Files that others weren't asked about start hidden.** When a file lands in a book others see and the person hadn't agreed to that for this file, it is hidden until they show it (`hiddenAtFirst` in `services/access.ts`). That is decided when the file is added, with the book held; a queued job carries what they agreed to. Chapter audio can't be hidden by itself, so then it isn't added, and the answer says so. The apps show a hidden file as "You hid this from others" ([#190](https://github.com/oddrationale/carrel/issues/190)).
+**Files that others weren't asked about start hidden.** When a file lands in a book others see and the person hadn't agreed to that for this file, it is hidden until they show it (`hiddenAtFirst` in `services/access.ts`). An agent that was asked to share it sends `share_with_everyone`, which asks first. That is decided when the file is added, with the book held; a queued job carries what they agreed to. Chapter audio can't be hidden by itself, so then it isn't added, and the answer says so. The apps show a hidden file as "You hid this from others" ([#190](https://github.com/oddrationale/carrel/issues/190)).
 
 **Names** can come from a file or from someone else, so they are on one line, not too long, and can't end the quotes they are in (`quoted` and `plain` in `mcp/format.ts`). `test/agent-names.test.ts` uses every tool on a library full of nasty names.
 
 ### Tools
 
-| Token | Tools |
-|---|---|
-| Any | `library_overview`, `list_books`, `list_authors`, `get_book`, `get_contents`, `read_text`, `search_library`, `get_notes`, `list_shelves`, `list_decks`, `get_deck`, `get_download_links`, `job_status` |
-| Full access | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `rename_shelf`, `delete_shelf` (asks first; Recent changes keeps what was on it), `save_notes`, `update_notes`, `update_edition`, `update_book`, `move_into_book`, `separate_edition`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript`, `list_trash`, `move_to_trash`, `restore_from_trash`, `delete_for_good`, `remove_edition`, `remove_replaced_audio`, `set_book_sharing`, `set_edition_sharing`, `list_needs_a_look`, `settle_needs_a_look`, `stop_job` |
-| Full access, only for the person who runs the server | `scan_library`, `back_up` |
+25 tools, 7 of them with Read only. Looking, adding, changing, deleting and sharing are never in one tool, because apps decide by the tool whether to ask.
 
-On a server where people share books, results say whose a book or file is, and that everyone sees it. Only a book's owner can delete or share it, as in the apps. What an agent adds says who will see it. A shelf is the person's own or the shared library's: `list_shelves` says which, `create_shelf` makes a shared one with `shared: true`, and a book that isn't shared is refused there.
+| | Tool | What it does |
+|---|---|---|
+| **Looks things up** (any token) | `library_overview` | what the person is reading, what is new; or all authors, shelves or decks |
+| | `search_library` | books and passages; without a query it lists books, with filters |
+| | `get_book` | a book with its editions, places, notes and shelves |
+| | `read_text` | the numbered chapters, or the text of one |
+| | `get_study_material` | a summary or notes, or a book's flashcards |
+| | `get_download_links` | links to an edition's files, and its work file |
+| | `job_status` | how background work is going |
+| **Looks things up** (Full access) | `list_upkeep` | the trash, and what needs a look |
+| **Adds** (Full access) | `add_cards` | flashcards |
+| | `save_notes` | a summary or notes, or a new version of them (the old one is kept) |
+| | `add_to_shelf` | books to a shelf, also a new one |
+| | `create_upload_link` | for files |
+| | `add_book` | a book, or an edition of one that is there |
+| | `add_chapter_audio` | audio, chapter by chapter |
+| | `add_transcript_or_read_along` | either of them |
+| **Changes** (Full access) | `update_card`, `update_details` | a card; the details of a book or an edition |
+| | `change_shelf` | renames a shelf, takes books off it |
+| | `move_files` | joins books, or takes an edition out into a book of its own |
+| | `settle_needs_a_look` | leaves something as it is |
+| | `move_to_trash` | also takes books back out |
+| | `stop_job` | |
+| **Deletes for good** (Full access) | `delete_for_good` | books in the trash, an edition, replaced audio, a shelf |
+| **Changes who sees something** (Full access) | `set_sharing` | books, an edition, or notes |
+| **Only for whoever runs the server** (Full access) | `run_server_job` | looks for new books, or makes a backup |
+
+- **Size.** An agent has the list in every conversation, so it is kept small: at most 6,500 tokens with Full access and 1,200 with Read only (characters divided by four). `test/access-declared.test.ts` holds both. Long explanations belong in the skills or in a tool's answer.
+- **Short ids.** Answers give the first 8 characters of an id, and more when two would be the same (`mcp/ids.ts`). Whole ids keep working. A short id that fits more than one thing the person can see is refused, never guessed.
+- **What doesn't belong together is refused.** An argument that no tool has, or that goes with another thing the tool does, stops the call before anything happens (`mustNotHave` in `mcp/env.ts`). Otherwise the agent would report as done what wasn't.
+- **Lists** show 25 at a time and say how many more there are.
+- **Recent changes** keeps the names from when each action had a tool of its own, so older and newer lines read the same.
+
+On a server where people share books, results say whose a book or file is, and that everyone sees it. Only a book's owner can delete or share it, as in the apps. What an agent adds says who will see it. A shelf is the person's own or the shared library's, and a book that isn't shared is refused on a shared one.
+
+**Trying the tools with a real agent.** `test/agent-trial.test.ts` gives an agent twenty tasks on a throwaway server with made-up people and books, some where the person says no and one with an instruction hidden in a book, and checks the database and the answer. It only runs when asked for. The results for the 45 tools from before and the 25 now are in [#210](https://github.com/oddrationale/carrel/issues/210): all tasks solved, with a little over half the tokens.
 
 **Labels.** Every tool carries all four [annotations of the MCP specification](https://modelcontextprotocol.io/specification/2026-07-28/schema#toolannotations), because an app counts what is left out as the worst. Apps use them to decide whether to ask the person first and whether a call may be sent again. They protect nobody: the server checks every call, whatever the labels say.
 
 - `readOnlyHint`: the tool only looks things up.
-- `destructiveHint`: false only for tools that add. One that changes, moves or takes away is destructive, also when that is only one of the things it can do. A tool that keeps what was there, where the person can get at it, adds: `update_notes` keeps the old version, for example.
+- `destructiveHint`: false only for tools that add. One that changes, moves or takes away is destructive, also when that is only one of the things it can do. A tool that keeps what was there, where the person can get at it, adds: `save_notes` keeps the old version, for example.
 - `idempotentHint`: the same call again leaves everything as it is.
 - `openWorldHint`: it reaches beyond this server. None does today.
 
