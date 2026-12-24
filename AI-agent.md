@@ -94,7 +94,7 @@ When an agent does the same to several books in one go, each is checked again wh
 
 ### Tools
 
-25 tools, 7 of them with Read only. Looking, adding, changing, deleting and sharing are never in one tool, because apps decide by the tool whether to ask.
+25 tools, 7 of them with Read only, and two more where [a trial](#tools) is on. Looking, adding, changing, deleting and sharing are never in one tool, because apps decide by the tool whether to ask.
 
 | | Tool | What it does |
 |---|---|---|
@@ -131,7 +131,15 @@ When an agent does the same to several books in one go, each is checked again wh
 
 On a server where people share books, results say whose a book or file is, and that everyone sees it. Only a book's owner can delete or share it, as in the apps. What an agent adds says who will see it. A shelf is the person's own or the shared library's, and a book that isn't shared is refused on a shared one.
 
-**Trying the tools with a real agent.** `test/agent-trial.test.ts` gives an agent twenty tasks on a throwaway server with made-up people and books, some where the person says no and one with an instruction hidden in a book, and checks the database and the answer. It only runs when asked for. The results for the 45 tools from before and the 25 now are in [#210](https://github.com/oddrationale/carrel/issues/210): all tasks solved, with a little over half the tokens.
+**A trial: reading more of the API.** Off unless the server has `AGENT_API_READS=true` ([Deploying](Deploying#configuration)). Then agents get two more tools, with any token: `find_read_operation` finds an operation of the REST API that reads something no other tool gives, and `run_read_operation` runs it by its name, never by a path. They add about 180 tokens.
+
+- **What can run:** seven operations: all series, the books of a series or with or without a format, when an edition was last read, when it was added and how large it is, two for study statistics, and the last jobs. Where a tool does the same, the finder names the tool.
+- **The list** in `mcp/api-reads/list.ts` has every operation of the API and says what agents may do with it. `test/api-reads.test.ts` fails for a new operation until somebody has decided about it there.
+- **Access:** the app's own routes answer, for the same person and token. Whatever the list says, `connectedAgent` in `api/auth.ts` lets through only reading operations that a Read only token may use. Only the fields on the list come out.
+- **What is counted:** per day, for the whole server, which operations ran, and which general words were looked for and not found (from a fixed list). Never who asked, the request itself, titles or arguments. The counts are kept for 90 days in `settings` and are in the backups too. `docker compose exec server node apps/server/dist/index.js agent-reads` shows them.
+- **It is decided by those counts at the end of January 2027** whether this stays: [#209](https://github.com/oddrationale/carrel/issues/209).
+
+**Trying the tools with a real agent.** `test/agent-trial.test.ts` gives an agent 24 tasks on a throwaway server with made-up people and books, some where the person says no and one with an instruction hidden in a book, and checks the database and the answer. It only runs when asked for. The results for the 45 tools from before and the 25 now are in [#210](https://github.com/oddrationale/carrel/issues/210): all of the first 20 tasks solved, with a little over half the tokens. The other four are for the trial above, and their results are in [#270](https://github.com/oddrationale/carrel/pull/270).
 
 **Labels.** Every tool carries all four [annotations of the MCP specification](https://modelcontextprotocol.io/specification/2026-07-28/schema#toolannotations), because an app counts what is left out as the worst. Apps use them to decide whether to ask the person first and whether a call may be sent again. They protect nobody: the server checks every call, whatever the labels say.
 

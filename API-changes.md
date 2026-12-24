@@ -18,6 +18,8 @@ Each operation has a stable camelCase `operationId`, a short `summary`, and an `
 
 These additions to the document use the existing API level.
 
+A new operation also has to be on the list in `apps/server/src/mcp/api-reads/list.ts`, which says what agents may do with it ([a trial](AI-agent#tools)). A test fails until it is.
+
 ## API levels
 
 The server and the apps compare one whole number, the **API level** (`packages/shared/src/version.ts`). How it works is on
