@@ -174,7 +174,7 @@ This builds the shared packages, then runs every package's tests at the same tim
 
 | Workflow | When | What it does |
 |---|---|---|
-| **CI** (`ci.yml`) | Every pull request, and every push to `main` | `check` (format, lint, types), `test` (the server's tests in four parts and everything else in a fifth, each on its own runner; `test` passes when all of them did), `image` (builds the server image for amd64 and starts a server and worker from it), `android` (bundles the app's JavaScript) and `fingerprint` (does the app's native part change?) |
+| **CI** (`ci.yml`) | Every pull request, and every push to `main` | `check` (format, lint, types), `test` (the server's tests in four parts and everything else in a fifth, each on its own runner; `test` passes when all of them did), `image` (builds the server image for amd64 and starts a server and worker from it), `android` (bundles the app's JavaScript) and `fingerprint` (does the app's native part change?). A newer push to a pull request cancels its older run; every merge to `main` gets its own result |
 | **Title** (`title.yml`) | Every pull request | Checks that the title can be a line in the release notes |
 | **Updates** (`updates.yml`) | After CI, and every two hours | Merges routine [dependency updates](#dependency-updates) |
 | **CI without caches** (`weekly.yml`) | Sundays | All of CI on `main` from scratch, to find what the caches of the other runs would hide |
@@ -250,7 +250,7 @@ It stops at the first thing that is wrong, says what to do, and carries on from 
 Dependabot opens updates on Mondays, for versions that have been out for a week (the same week as `minimumReleaseAge` in `pnpm-workspace.yaml`). When CI finishes, and every two hours, `updates.yml` goes through them:
 
 - **These merge themselves** when every CI job passed on exactly that commit: patch and minor updates of npm packages, of the actions used in `.github/actions/`, and of the server image's Node (within its major version). The verified routine bumps use the same Codex and thread checks. After merging, it starts CI on `main` and has the release notes updated. What becomes part of Carrel is one line in them; tools and actions aren't mentioned.
-- **These wait** with the label `updates: waiting` and a comment that says why: major versions; minor updates of 0.x packages; anything that belongs to the Expo SDK; pg-boss, Drizzle and the Postgres driver; nodemailer; Vite+; the actions named in the workflow files (checkout, and what only a release runs); and any update that fails CI, for example because it changes the Android app's fingerprint.
+- **These wait** with the label `updates: waiting` and a comment that says why: major versions; minor updates of 0.x packages; anything that belongs to the Expo SDK; pg-boss, Drizzle and the Postgres driver; nodemailer; Vite+; the actions named in the workflow files (checkout, and what only a release runs); and any update that fails CI, for example because it changes the Android app's fingerprint. (One that waits for another reason only gets a warning about the fingerprint.)
 - **Left alone**: pull requests by anybody else, from forks, or on other branches. An update waits too when it has any commit besides the one Dependabot made and GitHub signed, or changes files it shouldn't.
 
 The rules are in `apps/admin/src/updates/policy.ts`, and the groups in `.github/dependabot.yml` follow them. To see what would happen now: `GH_TOKEN=$(gh auth token) node apps/admin/src/updates/merge.ts --dry-run`.
