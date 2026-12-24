@@ -21,6 +21,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 6 | December 23, 2026 | [People, invitations, codes for another device, and adding books by upload](#added-at-level-6) |
 | 7 | December 23, 2026 | [Sharing books, and files on them](#added-at-level-7) |
 | 8 | December 23, 2026 | [Sending a file in pieces](#added-at-level-8) |
+| 9 | December 23, 2026 | [Paging books with matching passages](#added-at-level-9) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -31,6 +32,14 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 9
+
+`GET /search` accepts `passageBooksOffset` for a library-wide search ([#149](https://github.com/oddrationale/carrel/pull/149)).
+Ask with `0` for the first page, then `20`, `40`, and so on. The optional `passageBooks` field returns up to 20
+`BookSummary` objects. Books with preview passages come first in passage order. The rest are sorted by number of
+matching passages. `passageTotalsByBook` still counts every visible match in every book, and `offset` still pages
+passages themselves. A request without `passageBooksOffset` gets the same fields as before.
 
 ### Added at level 8
 
