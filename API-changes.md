@@ -76,7 +76,7 @@ For the lists that the Android app makes from its copy of the library. The catal
 | GET `/library/places` | `items[]` | One for every book the person sees and has opened, the last opened first. `bookId`, and as in a book's `progress`: `fraction`, `label`, `kind` and `updatedAt` |
 | | `items[].finished` | Whether they have finished it, in any edition that counts |
 
-The place is the last one in any edition that is part of the book for that person. An excerpt, adaptation or companion counts only when they see nothing else of the book. Only their own places are in it, and none in a book or file they don't see at that moment. It fills lists: a book still opens with the place in its own edition (`GET /progress`). Agents don't get it.
+The place is the last one in any edition that is part of the book for that person. An excerpt, adaptation or companion counts only when they see nothing else of the book. Only their own places are in it, and none in a book or file they don't see at that moment. It fills lists: a book still opens with the place in its own edition (`GET /progress/:editionId`). Agents don't get it.
 
 ### Added at level 27
 
