@@ -578,17 +578,18 @@ Carrel works for one person, and for a family on one server. Everything personal
 
 - One person runs the server: the first account. They manage people, source folders and backups.
 - They can invite others ([#41](https://github.com/oddrationale/carrel/issues/41)), by a link or code they send themselves or by email. Each has a private library, with their own progress, notes, flashcards, statistics and connected agents.
-- Someone who is removed is signed out at once and can be brought back for 30 days. Then their private things are deleted for good.
+- Someone who is removed is signed out at once and can be brought back for 30 days. Then their private things are deleted for good, with the files only they could open, also in books that stay. Whoever runs the server is told how many such files there are and how big, never which.
 - Whoever runs the server can reach its files and backups. People are told so before they accept.
 - Each server also has one shared library. Anyone can share their own books, one at a time or many at once, and stop again. A shared book shows in everyone's library, with who shared it.
-- Today, readers share books and edition files. Highlights, personal notes, flashcards, review history, and reading and listening places always stay private.
-- Anyone can add a file, such as a narration, to a book someone else shared. It is theirs and private until they share it with everyone on that book. The book's owner can hide it from others.
+- Readers share books, edition files, and summaries, chapter notes and study guides one by one. Highlights, flashcards, review history, and reading and listening places always stay private.
+- A new file on a shared book starts private. Anyone can add one, such as a narration, to a book someone else shared: it is theirs until they share it, and the book's owner can hide it from others.
+- Before sharing, one sees what others will see. A shared guide stays up to date for everyone who can read it.
 - On the web, the book page says who sees each file and study item: everyone, only you, or you and one other person.
 - The shared library has shelves of its own. Everyone sees them, and anyone can make one and put shared books on it. Whoever made a shelf, and whoever runs the server, can rename or delete it. Everyone's own shelves stay private, and can hold shared books too.
 - When someone stops sharing a book, or deletes it for good, the others keep what they added, in a book of their own. What a removed person shared stays shared and becomes the server owner's.
 - Sign-in that is easy on mobile and stays signed in; device list with remote sign-out.
 
-The planned [library redesign](Library-redesign) adds Covers and List for the same books, remembers where the library was left, and shows the audience before a sharing change. It also lets a book owner share individual ebooks, audiobooks and PDFs and keep others private. Study guides, summaries, workbooks and similar materials will be shareable individually, whether uploaded, generated or written in Carrel. A shared guide stays up to date for everyone who can see it. A new file on an already shared book will start private, with a choice to share it.
+The [library redesign](Library-redesign) adds Covers and List for the same books and remembers where the library was left. Its file and study-material sharing is on the web; the Android app gets it with [#220](https://github.com/oddrationale/carrel/issues/220).
 
 ### AI and privacy
 

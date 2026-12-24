@@ -44,6 +44,13 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 16 | December 24, 2026 | [The trash and older audio with a token](#added-at-level-16) |
 | 17 | December 24, 2026 | [Which copy is a second copy, and when a file was added](#added-at-level-17) |
 | 18 | December 24, 2026 | [Sharing with a token](#added-at-level-18) |
+| 19 | December 24, 2026 | [Putting several books on a shelf](#added-at-level-19) |
+| 20 | December 24, 2026 | [What a book has, filters and saved views](#added-at-level-20) |
+| 21 | December 24, 2026 | [Series](#added-at-level-21) |
+| 22 | December 24, 2026 | [New files on a shared book start private](#added-at-level-22) |
+| 23 | December 24, 2026 | [What others will see, before sharing](#added-at-level-23) |
+| 24 | December 24, 2026 | [Sharing summaries, chapter notes and study guides](#added-at-level-24) |
+| 25 | December 24, 2026 | [What goes with someone's account](#added-at-level-25) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -54,6 +61,82 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 25
+
+For saying what goes before someone is removed ([Product overview → Accounts](Product-overview#accounts)).
+
+| What | Field | What it is |
+|---|---|---|
+| GET `/people` | `people[].onlyTheirs?` | `{ files, sizeBytes }`: files in books that stay which only that person can open. They are deleted for good with the account. How many and how big, never which. Absent when there are none |
+
+### Added at level 24
+
+A summary, chapter notes or a study guide can be shared, one by one. Others get the newest version only.
+
+| What | What it is |
+|---|---|
+| PUT `/derived/:id/sharing` `{ shared }` | Share one's own, or take it back. Only on a book that others see. Not for a transcript or read-along, which go with their files |
+| PUT `/derived/:id/hiding` `{ hidden }` | The book's owner hides what someone else shared, or shows it again |
+| `DerivedItem.shared?`, `hiddenByOwner?` | Of one's own |
+| GET `/books/:id/derived` → `shared?` | What others shared, as `SharedDerivedItem`: with `by`, and `hidden` for the book's owner. `provenance` says no more than who or what made it and with which model |
+| `POST /preview` | New operations `setDerivedSharing` `{ id, shared }` and `setDerivedHidden` `{ id, hidden }`. `setBookSharing` lists the shared `items` that others would see again, and the effects of removing or separating a file name the notes that others stop reading |
+| POST `/derived/:id/versions`, PATCH `/derived/:id` | When others read the item, a Full access token needs `Carrel-Agreed`: what is saved takes its place for them |
+
+All of these take a Full access token with the mark, as at [level 15](#added-at-level-15). Before level 13 a summary could be marked
+as shared without anyone seeing it; the migration cleared those marks.
+
+### Added at level 23
+
+`POST /preview` for `setBookSharing` says what others would see, so that the person can look first.
+
+| Field | What it is |
+|---|---|
+| `books[].files?` | The files others see then: `label`, `kind`, `opens` (false: download only), and `transcript?`, `readAlong?` when they go with it |
+| `books[].fingerprint?` | Stands for everything about the book that this person sees. Another one when anything changed, also inside a file |
+| `books[].cannot?` | `no_files`, `all_hidden` or `cannot_open`: others would find nothing to open in it, so it isn't shared |
+| `edition.transcript?`, `edition.readAlong?` | For a question about one file: what others get along with it |
+
+### Added at level 22
+
+A file added to a book that is shared already starts hidden from others, however it came: an upload, a folder scan or an agent.
+
+| What | Field | What it is |
+|---|---|---|
+| POST `/books/:id/editions`, uploads of books | `share?` | Show the new file to everyone at once. Not taken from a request with an access token |
+| Moving books into another, `merge` in needs a look | `share?` | The same for what comes into a shared book that others couldn't see before |
+| `Edition` | `yours?` | The person's own file, which nobody else added |
+| `BookSummary` | `onlyYou?` | Of a book you share: how many of its files only you see |
+| Upload and add answers | `book.onlyYou?` | It joined a book you share and only you see it |
+
+- The owner can hide and show their own files with PUT `/editions/:id/hiding`.
+- A shared book keeps a file that others can open. Hiding or removing the last one answers 409 `last_shared`.
+
+### Added at level 21
+
+| What | Field | What it is |
+|---|---|---|
+| GET `/series` | | The series of the books the person can see, each with `bookCount` |
+| `BookSummary` | `series?` | `{ name, index? }`, now in lists too |
+| GET `/books`, `/search` | `series` | Only the books of this series. Without `sort`, in the series' order. Saved views take it too |
+| Search answers | `series?` | Series whose names match |
+| GET `/library/home` | `hasSeries?` | Whether any book is in a series |
+
+### Added at level 20
+
+| What | Field | What it is |
+|---|---|---|
+| `BookSummary` | `formats?` | What of the book the person can open: `ebook` (not a PDF), `pdf`, `audiobook`, `readalong` |
+| GET `/books`, `/search` | `has`, `lacks`, `audience` | Narrow by format, comma separated, and by `private` or `everyone`. All must hold |
+| GET `/library/home` | `formats?`, `hasProgress?` | Which filters are worth offering |
+| GET, POST `/views`, PATCH, DELETE `/views/:id` | | A person's saved views: `{ name, filters, sort? }`, up to 50. A name used already is 409 `name_taken` unless `replace` is sent; a 51st is 409 `too_many_views` |
+
+### Added at level 19
+
+| What | Field | What it is |
+|---|---|---|
+| POST `/shelves/:id/books` | `bookIds` | Put up to 200 books on at once, all or none. Instead of `bookId` |
+| GET `/books`, `/search` | `whose`, `shelf` | Only one's own or only shared books, and only those on a shelf |
 
 ### Added at level 18
 
