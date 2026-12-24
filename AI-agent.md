@@ -77,7 +77,7 @@ Someone who only wants answers about their books should choose Read only.
 | Full access | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `rename_shelf`, `delete_shelf` (asks first; Recent changes keeps what was on it), `save_notes`, `update_notes`, `update_edition`, `update_book`, `move_into_book`, `separate_edition`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript` |
 | Full access, only for the person who runs the server | `scan_library`, `back_up` |
 
-On a server where people share books, results say whose a book or file is, and that everyone sees it. Agents can't share, stop sharing, hide or show anything, also not by moving an edition between a shared book and a private one. What they add says who will see it.
+On a server where people share books, results say whose a book or file is, and that everyone sees it. Agents can't share, stop sharing, hide or show anything, also not by moving an edition between a shared book and a private one. What they add says who will see it. A shelf is the person's own or the shared library's: `list_shelves` says which, `create_shelf` makes a shared one with `shared: true`, and a book that isn't shared is refused there.
 
 **Labels.** Every tool carries all four [annotations of the MCP specification](https://modelcontextprotocol.io/specification/2026-07-28/schema#toolannotations), because an app counts what is left out as the worst. Apps use them to decide whether to ask the person first and whether a call may be sent again. They protect nobody: the server checks every call, whatever the labels say.
 

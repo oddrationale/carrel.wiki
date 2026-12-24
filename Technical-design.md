@@ -103,7 +103,7 @@ Postgres and the library files are all the state there is. The schema is in `app
 
 ### Whose everything is
 
-Every book has an owner (`books.owner_id`), and so do places, shelves, personal settings, source folders and what needs a look (`user_id`). An edition came with its book unless `editions.added_by` says that someone else added it. `books.shared_at`, and `shared_at` and `hidden_at` on editions added by someone else, are for [sharing](#sharing-a-book); no screen, endpoint or tool sets them yet, so everything is private, also with several people on a server. Transcripts and read-along are seen by whoever sees every edition they were made from.
+Every book has an owner (`books.owner_id`), and so do places, shelves (except [the shared library's](#shelves-of-the-shared-library)), personal settings, source folders and what needs a look (`user_id`). An edition came with its book unless `editions.added_by` says that someone else added it. `books.shared_at`, and `shared_at` and `hidden_at` on editions added by someone else, are for [sharing](#sharing-a-book); no screen, endpoint or tool sets them yet, so everything is private, also with several people on a server. Transcripts and read-along are seen by whoever sees every edition they were made from.
 
 Decks and notes belong to whoever made them (`owner_id`), on any book they can see, and are private. Flashcards and notes are never shared ([#41](https://github.com/oddrationale/carrel/issues/41)): only files can be. `decks.shared_at` and `derived_items.shared_at` aren't used and go in a later clean-up. Each person has at most one deck per book, made with their first card (or when they open or import a book of their own).
 
@@ -125,6 +125,16 @@ The owner invites, removes and helps people on the People page (`services/people
 - **Removing** (`users.removed_at`) ends sessions, codes, tokens and connections and cancels waiting imports. An import already running can finish. Live streams are checked immediately. Source scans and the trash clock pause for that person. Bringing them back requires a fresh sign-in and new agent connections. A database constraint protects the owner and a trigger on session creation keeps removed people signed out even on the previous server.
 - **After 30 days** (720 hours by the database clock), the daily worker in `services/leaving.ts` claims the person by setting `users.deleting_at` under the same row lock that protects restoration. Only one cleanup runs at a time. The claim commits before any deletion, so even a clock correction cannot restore a partially deleted account. Each step can be repeated. A shared book passes to the server owner. A shared edition on another person's book passes to that book's owner, who can show or remove it if they had hidden it. It stays hidden until then. These transfer rules have tests but sharing has no public entry point. Private items go before the account. Cleanup checks surviving file names and object keys. The `removed_folders` table tracks pending folder cleanup. See [recovery](Deploying#recovering-from-a-mistaken-deletion).
 - **Limits for members** allow 20 GiB sent but waiting and 50 queued imports per person. Counting and queuing hold the same person lock. Imports take turns. Uploads and copies reserve space within a process and aim to leave 2 GiB free. Other processes, scans and backups can still use the disk. Libraries have no quota.
+
+### Shelves of the shared library
+
+A shelf with a `user_id` is that person's and private. One without is the shared library's, and `made_by` says who made it (empty again when they leave). The rules are in `services/access.ts` with the others.
+
+- Everyone sees the shared shelves and can put shared books on them or take them off. Renaming and deleting is for whoever made it and whoever runs the server.
+- What shows or counts on a shared shelf is always asked with "the book is shared", whatever `shelf_books` says. So a private book can't be seen or counted there.
+- A book that stops being shared leaves the shared shelves in the same transaction, and isn't back when it is shared again. One in the trash is back when it is restored. Joining a book into another moves it on the shared shelves only when the other one is shared.
+- Putting a book on a shelf holds the shelf's row, so it can't be deleted in between. Several books are put on together or not at all.
+- A change to a shared shelf sends everyone the live event `library` with the reason `shelves_changed`. A change to a private shelf sends nothing.
 
 ### Sharing a book
 

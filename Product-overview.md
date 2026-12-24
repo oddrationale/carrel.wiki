@@ -565,6 +565,7 @@ Carrel works for one person, and for a family on one server. Everything personal
 - Each server also has one shared library. Anyone can share their own books, one at a time or many at once, and stop again. A shared book shows in everyone's library, with who shared it.
 - Only files are shared. Notes, highlights, flashcards and reading places are always private.
 - Anyone can add a file, such as a narration, to a book someone else shared. It is theirs and private until they share it with everyone on that book. The book's owner can hide it from others.
+- The shared library has shelves of its own. Everyone sees them, and anyone can make one and put shared books on it. Whoever made a shelf, and whoever runs the server, can rename or delete it. Everyone's own shelves stay private, and can hold shared books too.
 - When someone stops sharing a book, or deletes it for good, the others keep what they added, in a book of their own. What a removed person shared stays shared and becomes the server owner's.
 - Sign-in that is easy on mobile and stays signed in; device list with remote sign-out.
 

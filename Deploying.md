@@ -229,15 +229,16 @@ This version takes out the built-in librarian and what was left of Carrel's own 
 
 | Migration | An older version on the changed database | To take it back |
 |---|---|---|
+| `0019` (shelves of the shared library) | Works, and doesn't show the shared shelves. A book that someone stops sharing meanwhile is back on them if it is ever shared again | `undo/0019.sql`: makes each shared shelf a private one of whoever made it, or of whoever runs the server |
 | `0018` (people and invitations) | Keep it installed to block new sessions for removed people. Keep the old worker stopped | See below before using `undo/0018.sql` |
 | `0017` (signing in by email) | Works. Takes passwords again, also when they were turned off | `undo/0017.sql`: forgets which addresses were confirmed, and that passwords were off |
 | `0016` (one-time codes) | Works, and ignores it | `undo/0016.sql` |
-| `0015` (decks, cards and notes have owners) | **Doesn't**: it can't save a review or a new card, and shows the schedules as they were at the update | `undo/0015.sql`, after `0018`, `0017` and `0016`. Puts every schedule back on its card with the reviews done since. Refuses, and changes nothing, once someone has cards, reviews or notes on another person's book |
+| `0015` (decks, cards and notes have owners) | **Doesn't**: it can't save a review or a new card, and shows the schedules as they were at the update | `undo/0015.sql`, after `0019`, `0018`, `0017` and `0016`. Puts every schedule back on its card with the reviews done since. Refuses, and changes nothing, once someone has cards, reviews or notes on another person's book |
 | `0014` and earlier | Not known: restore the backup | — |
 
 The update that lets you invite people is migration `0018`. Leave it in place if you have to go back one version. The database still refuses a new session for a removed person. The previous server may send them email or show an error when they try to sign in. **Keep the old worker stopped while anyone is removed.** It can scan their folders and empty their trash. Use the new version to bring them back or let cleanup finish before going back to normal operation.
 
-To undo the migration, stop the server and worker first. Run `apps/server/drizzle/undo/0018.sql` before `0017.sql`. It refuses while anyone is removed. It discards unused invitations and device codes, the record of who saw a help notice and pending folder cleanup. Make a full backup first.
+To undo the migration, stop the server and worker first. Run `apps/server/drizzle/undo/0019.sql` first, then `0018.sql`, and that before `0017.sql`. It refuses while anyone is removed. It discards unused invitations and device codes, the record of who saw a help notice and pending folder cleanup. Make a full backup first.
 
 The automatic rollback starts the worker, so it refuses to cross `0018` even with `--accept=database`. For emergency access, keep both services stopped until you have checked the accounts and backups. Start only the previous server with `docker compose up -d --no-deps server` against the existing Postgres. See [recovering from a mistaken deletion](#recovering-from-a-mistaken-deletion).
 

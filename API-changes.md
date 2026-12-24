@@ -23,6 +23,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 8 | December 23, 2026 | [Sending a file in pieces](#added-at-level-8) |
 | 9 | December 23, 2026 | [Paging books with matching passages](#added-at-level-9) |
 | 10 | December 23, 2026 | [Letter offsets for book lists](#added-at-level-10) |
+| 12 | December 23, 2026 | [Shelves of the shared library](#added-at-level-12) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -33,6 +34,24 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 12
+
+The shared library has shelves of its own ([#162](https://github.com/oddrationale/carrel/issues/162)).
+
+| Method & path | What changed |
+|---|---|
+| GET `/shelves` | Also `shared`: the shared library's shelves. `items` stays one's own. Without `shared`, the server is older and has none |
+| `Shelf` | Also `shared?: true`, `madeBy?: { id, name }` (when it's someone else) and `canChange?: boolean` (rename and delete) |
+| POST `/shelves` | Accepts `shared: true` |
+| PATCH, DELETE `/shelves/:id` | The same for both kinds. 403 for a shared shelf that someone else made, except for whoever runs the server |
+| POST `/shelves/:id/books` | The same for both kinds. 409 `not_shared` when the shelf is shared and the book isn't |
+| DELETE `/shelves/:id/books/:bookId`, GET `/books?shelf=`, GET `/library/letters?shelf=` | The same for both kinds |
+| GET `/books/:id` | Also `sharedShelves?: { id, name }[]`. `shelves` stays one's own |
+| Live event | `library` with the reason `shelves_changed`, for shared shelves only |
+
+An app below level 12 doesn't get the shared shelves. It couldn't say that one is everyone's, so someone might delete it thinking that it was
+theirs.
 
 ### Added at level 10
 
