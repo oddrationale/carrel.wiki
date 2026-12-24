@@ -1,6 +1,6 @@
 # Library redesign
 
-This is the planned design for the web and Android apps, decided on 24 December 2026. Each step should be useful on its own, and reading should take no extra step. [Library redesign (#215)](https://github.com/oddrationale/carrel/issues/215)
+This is the design for the web and Android apps, decided on 24 December 2026. The web has it (steps 1 to 4 of the [build order](#build-order)); Android is still to come ([#220](https://github.com/oddrationale/carrel/issues/220)). Each step should be useful on its own, and reading should take no extra step. [Library redesign (#215)](https://github.com/oddrationale/carrel/issues/215)
 
 ## What was hard
 
@@ -36,9 +36,7 @@ Before joining books or making an edition its own book, show which title will re
 
 ## Who can see what
 
-**Today.** Readers can share books and separately share files they contribute to someone else’s shared book. Those contributions start private. An ordinary file added by the owner to their own shared book currently follows the book. Study items stored as Carrel’s own notes or guides are private today. An uploaded PDF can already be shared as a file.
-
-**Planned.** The owner can choose separately which ebooks, audiobooks and PDFs on a shared book are visible to everyone. A new file on an already shared book starts private and offers **Share with everyone** where it is added. Existing shared files stay shared. A shared book must keep at least one readable or playable edition. When the owner hides the last one, offer to stop sharing the book. Read-along and transcripts require access to all their sources.
+The owner can choose separately which ebooks, audiobooks and PDFs on a shared book are visible to everyone. A new file on an already shared book starts private, with **Share it with everyone here** where it is added. Files shared before stay shared. A shared book keeps at least one edition that can be read or played; to hide the last one, the owner stops sharing the book. Read-along and transcripts require access to all their sources.
 
 Study guides, summaries, workbooks and similar materials can be shared one at a time, whether uploaded, generated or written in Carrel. A shared guide stays one guide and readers who have access see later versions. For example, Jo can share a guide to *Moby-Dick* with Lee. Jo’s personal notes and highlights on the guide stay with Jo.
 

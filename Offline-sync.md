@@ -18,7 +18,7 @@ Keep both versions of a conflicting note and let the reader choose. A test with 
 
 ## Data and rules
 
-Offline changes are personal. The same person may write from several devices, from an older app, or through an agent with Full access where a tool exists. Sharing changes can affect what another reader’s work refers to. See the current rules for [sharing a book](Technical-design#sharing-a-book) and the planned [library redesign](Library-redesign#who-can-see-what).
+Offline changes are personal. The same person may write from several devices, from an older app, or through an agent with Full access where a tool exists. Sharing changes can affect what another reader’s work refers to. See the current rules for [sharing a book](Technical-design#sharing-a-book) and [who can see what](Library-redesign#who-can-see-what).
 
 | Data | Offline behavior | Rule |
 | --- | --- | --- |

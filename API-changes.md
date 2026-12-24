@@ -79,7 +79,7 @@ A summary, chapter notes or a study guide can be shared, one by one. Others get 
 | PUT `/derived/:id/sharing` `{ shared }` | Share one's own, or take it back. Only on a book that others see. Not for a transcript or read-along, which go with their files |
 | PUT `/derived/:id/hiding` `{ hidden }` | The book's owner hides what someone else shared, or shows it again |
 | `DerivedItem.shared?`, `hiddenByOwner?` | Of one's own |
-| GET `/books/:id/derived` → `shared?` | What others shared, as `SharedDerivedItem`: with `by`, and `hidden` for the book's owner. `provenance` says no more than who or what made it and with which model |
+| GET `/books/:id/derived` → `shared?`, `BookDetail.sharedDerived?` | What others shared, as `SharedDerivedItem`: with `by`, and `hidden` for the book's owner. `provenance` says no more than who or what made it and with which model |
 | `POST /preview` | New operations `setDerivedSharing` `{ id, shared }` and `setDerivedHidden` `{ id, hidden }`. `setBookSharing` lists the shared `items` that others would see again, and the effects of removing or separating a file name the notes that others stop reading |
 | POST `/derived/:id/versions`, PATCH `/derived/:id` | When others read the item, a Full access token needs `Carrel-Agreed`: what is saved takes its place for them |
 

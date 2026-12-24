@@ -11,7 +11,7 @@ The code is at [github.com/oddrationale/carrel](https://github.com/oddrationale/
 
 ## Design
 
-- The planned library views, shelf tools and per-item sharing are described in [Library redesign](Library-redesign).
+- The library views, shelf tools and per-item sharing are described in [Library redesign](Library-redesign): the web has them, Android is still to come.
 - [Design decisions](Design-decisions): what the reviewed Android prototype decided about screens, copy and visual tokens.
 - [Design assets](Design-assets): the design system, the prototype files and a gallery of every screen.
 
