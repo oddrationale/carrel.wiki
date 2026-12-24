@@ -75,15 +75,15 @@ Someone who only wants answers about their books should choose Read only.
 
 What deletes, or changes what other people see, does nothing on the first call. It answers with what to tell the person, and a short code. Only a second call with that code does it (`mustAgree` in `mcp/agree.ts`).
 
-This is moving from the tools into the services, so that it holds for the REST API too ([#211](https://github.com/oddrationale/carrel/issues/211)): see [What a person has to agree to](Technical-design#what-a-person-has-to-agree-to). Removing an edition or older audio and everything about the trash work that way already: their codes come from the marks the API gives. The other tools still ask by themselves, by the same rules.
+This is moving from the tools into the services, so that it holds for the REST API too ([#211](https://github.com/oddrationale/carrel/issues/211)): see [What a person has to agree to](Technical-design#what-a-person-has-to-agree-to). Removing an edition or older audio, everything about the trash, and sharing work that way already: their codes come from the marks the API gives. The other tools still ask by themselves, by the same rules.
 
 When an agent does the same to several books in one go, each is checked again when it's its turn. The answer says which were done and which weren't. Recent changes has one entry for all of them, which says how many and lists each by name. It only has what the agent itself changed.
 
-- **The code** is made from the person, which token or connection asks, the tool, the books and all that the words depend on: titles, who sees them, which files there are, and the notes, transcripts and read-along on them. It is worked out again once nothing else can change the books. When anything is different by then, nothing happens and the agent has to ask again. Nothing is stored for it.
+- **The code** is made from the person, which token or connection asks, the tool, the books and all that the words depend on: titles, who sees them, which files there are, and the notes, transcripts and read-along on them. It is worked out again once nothing else can change the books. When anything is different by then, nothing happens and the agent has to ask again. Nothing is stored for it. A code counts for one change, and for a day at most ([how long a yes counts](Technical-design#what-a-person-has-to-agree-to)).
 - **Always asked:** moving to the trash, deleting for good, removing an edition or older audio, and changing sharing.
 - **Asked only when it matters:** restoring a book that would be shared again, joining books when that moves one between private and shared, taking an edition out when something is lost by it, adding an edition or chapter audio to what others see, and deleting a shelf that everyone sees.
-- **Chapter audio** asks once for each audiobook. A yes to `add_edition` already gives the code for its chapters, so a narration doesn't stop at every one.
-- **What it can't do:** the server can't tell whether the person really said yes. A code also counts for a state, not for one time: when a book was moved to the trash and put back exactly as it was, the same code moves it there again.
+- **Chapter audio** asks once for each audiobook. A yes to `add_edition` already gives the code for its chapters, so a narration doesn't stop at every one. This code counts for longer, until who sees the book or the audiobook changes.
+- **What it can't do:** the server can't tell whether the person really said yes.
 - What someone else has only for themselves is never named. Then the words are general, and the same whether there is something or not.
 
 The three tools that delete for good and the two that change sharing also carry `anthropic/requiresUserInteraction`, which makes Claude Code prompt on every call.

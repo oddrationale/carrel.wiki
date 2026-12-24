@@ -12,7 +12,7 @@ Each operation has a stable camelCase `operationId`, a short `summary`, and an `
 - `effect` is `read`, `add`, `change` or `delete`. Use `delete` when an operation can remove something for good or take it away from others, including by changing visibility.
 - `idempotent` says whether the same request can be repeated after success with the same intended effect. The response can differ. An interrupted upload can keep part of a piece. Check how much has arrived before sending more.
 - `access.who` is `anyone`, `person` or `owner`. The security schemes say which credentials work. For a personal access token, `access.token` is `read` (Read only or Full access), `write` (Full access), or `never`. `access.link` names the signed link’s purpose where a link works. `access.sessionInUrl` marks support for the legacy session query parameter. The same declarations drive the REST access check. Permissions for a particular book or other item still apply.
-- `peopleOnly` is a reason or `false`. People-only operations include giving out access, ending sign-ins and connections, managing source folders and server settings, and downloading backups. A route can require a session today while its action is available to agents through MCP, as with book sharing. ([#211](https://github.com/oddrationale/carrel/issues/211) opens those to tokens, step by step.)
+- `peopleOnly` is a reason or `false`. People-only operations include giving out access, ending sign-ins and connections, managing source folders and server settings, and downloading backups. A few other routes still require a session while agents can do the same through MCP, such as joining books. ([#211](https://github.com/oddrationale/carrel/issues/211) opens those to tokens, step by step.)
 - `access.mark` is there when an access token also has to send what the person agreed to ([level 15](#added-at-level-15)).
 - The operation’s `responses` list errors a caller can act on, along with the successful responses.
 
@@ -43,6 +43,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 15 | December 24, 2026 | [Previews, and removing an edition with a token](#added-at-level-15) |
 | 16 | December 24, 2026 | [The trash and older audio with a token](#added-at-level-16) |
 | 17 | December 24, 2026 | [Which copy is a second copy, and when a file was added](#added-at-level-17) |
+| 18 | December 24, 2026 | [Sharing with a token](#added-at-level-18) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -53,6 +54,24 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 18
+
+An access token can change who sees something, once the person agreed
+([#211](https://github.com/oddrationale/carrel/issues/211)). The mark works as at [level 15](#added-at-level-15): each of these takes a
+Full access token with `Carrel-Agreed`, answers 409 `not_agreed` or `changed`, and can be looked at with `POST /preview`.
+
+| What | `operation` | `input` |
+|---|---|---|
+| PUT `/books/sharing` | `setBookSharing` | `{ bookIds, shared }` |
+| PUT `/editions/:id/sharing` | `setEditionSharing` | `{ id, shared }` |
+| PUT `/editions/:id/hiding` | `setEditionHidden` | `{ id, hidden }` |
+
+- A token needs a mark unless everything is like that already. Then nothing changes, and it's no failure.
+- One mark is for all books of a request, in whatever order they are named. Each is checked again when it's its turn. One that is
+  different by then stays as it is and is in `failed`. When none could be done because they changed, the answer is 409 `changed`.
+- For how long a mark counts, see [Technical design](Technical-design#what-a-person-has-to-agree-to).
+- In the effects of `deleteEdition`, `lost.place` is true only when the person has a place in that edition.
 
 ### Added at level 17
 

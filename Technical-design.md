@@ -273,13 +273,19 @@ At `/mcp`, over Streamable HTTP, for clients on the 2025 protocol versions and o
 
 ### What a person has to agree to
 
-An agent does some things only once its person agreed. The service that makes the change enforces that (`services/effects.ts`), so it is the same for the REST API and the MCP tools. So far that is removing an edition or older audio, and the trash; the rest follows in steps ([#211](https://github.com/oddrationale/carrel/issues/211)).
+An agent does some things only once its person agreed. The service that makes the change enforces that (`services/effects.ts`), so it is the same for the REST API and the MCP tools. So far that is removing an edition or older audio, the trash, and sharing; the rest follows in steps ([#211](https://github.com/oddrationale/carrel/issues/211)).
 
 1. Inside the transaction, with everything it names held, the service works out the facts: what is changed, who sees it, what is lost, and how to undo it. They have only what this person can see.
 2. From the facts, what was asked for and who asks, it makes a **mark**. Nothing is stored for it.
 3. Someone in the app goes on: the app asked them. A token goes on only with the mark of exactly these facts. Otherwise nothing changes, and the answer is the facts and the mark, for the agent to tell the person.
 4. A preview (`services/preview.ts`) runs the same code and always stops at this point.
 5. The line for Recent changes is saved in the same transaction. When it can't be written, nothing is changed. Of several books that were agreed to in one go, each adds itself to the same line in its own transaction, so the line is right wherever it stops.
+
+**How long a yes counts.** For one change, and for a limited time:
+
+- Books and editions have a counter, `access_version`. A database trigger raises it whenever the owner, who sees it or the trash changes, and for an edition also when it goes to another book. It is part of what a mark is made from, so once a change was made and taken back, by anyone, the question has another mark. Being a trigger, it can't be left out by any part of the code. What someone has only for themselves in another person's book doesn't touch what that person's marks are made from.
+- A mark also has the half day in it in which it was made, and counts in that one and the next: at least 12 hours, at most 24. The yes to chapter audio is the exception. It covers the chapters added later, and a narration can take longer than a day. It counts until who sees the book or the audiobook changes.
+- Sending the same request again right after it was done changes nothing and is no failure.
 
 A mark can't prove that the person said yes, only that whoever asks was told what the change does now. Carrel itself (the worker) can't make such a change at all: every service is told who acts, the app, a token or Carrel.
 
