@@ -22,6 +22,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 7 | December 23, 2026 | [Sharing books, and files on them](#added-at-level-7) |
 | 8 | December 23, 2026 | [Sending a file in pieces](#added-at-level-8) |
 | 9 | December 23, 2026 | [Paging books with matching passages](#added-at-level-9) |
+| 10 | December 23, 2026 | [Letter offsets for book lists](#added-at-level-10) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -32,6 +33,17 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 10
+
+The next release after 0.7.0 includes level 10. Version 0.7.0 includes the level 9 search changes.
+
+`GET /library/letters` accepts the same `q`, `author`, `shelf`, `whose`, `sharedBy` and `sort` parameters as `GET /books`.
+It returns `total` for books the viewer can see that match the filters, and `hasSharedBy` when any of those books were
+shared by someone else. For title and author sorts, `letters` contains a `letter`, its first zero-based `offset` in the
+filtered list, and a `count` of books for that letter. Pass those same filters and the offset to `GET /books` to jump to
+the letter. Other sorts return an empty `letters` array. Android uses the existing book list when an older server lacks
+this endpoint. ([#151](https://github.com/oddrationale/carrel/pull/151))
 
 ### Added at level 9
 
