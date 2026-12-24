@@ -143,6 +143,13 @@ Unsupported files are kept with the book and can be downloaded, so nothing is lo
 - Grid (covers) and list (details) layouts.
 - A Continue reading/listening row at the top of the home screen.
 
+### Selecting books
+
+Select several books directly in the library to share them, stop sharing, add them to a shelf or take them off the current
+shelf. Long-press on Android or touch screens, or use the tick on the web. The ⋯ menu also offers “Select”. The selection
+stays while you browse, filter or search. The action bar shows the total selected, and each action confirms how many books
+it can change. If the connection drops while sharing, you can check how many are done and choose “Share the rest”.
+
 ### Library storage
 
 Carrel owns the library. Books move to the server, and Carrel decides how files are stored and organized there; Calibre and Libation folders are only import sources. Every imported file is kept, including formats Carrel can't read, so the library is also the archive and backup of everything the owner has. Export to a Calibre-compatible library would mean the books are never locked in.
@@ -302,6 +309,7 @@ One search box covers the whole library: metadata, the full text of every ebook,
 ### Results
 
 - Books first ("Books · 3"), then passages ("In the text · 12") under a small heading for each book, each passage showing its chapter with the hit highlighted. A long list ends in "Show all 12 passages". When nothing matches, a single empty state says so.
+- While selecting, “Books · 20 of 600” shows how many books are in the title and author preview and how many match in all. “Select all 600” includes books found in the text or audio.
 - For linked books, one result per passage, opened in text or audio as you choose; audio hits start a few seconds before the match.
 - Sort by relevance, recently read, or position in book.
 

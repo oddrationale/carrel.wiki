@@ -23,6 +23,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 8 | December 23, 2026 | [Sending a file in pieces](#added-at-level-8) |
 | 9 | December 23, 2026 | [Paging books with matching passages](#added-at-level-9) |
 | 10 | December 23, 2026 | [Letter offsets for book lists](#added-at-level-10) |
+| 11 | December 23, 2026 | [Selecting books from search](#added-at-level-11) |
 | 12 | December 23, 2026 | [Shelves of the shared library](#added-at-level-12) |
 
 Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
@@ -53,6 +54,17 @@ The shared library has shelves of its own ([#162](https://github.com/oddrational
 An app below level 12 doesn't get the shared shelves. It couldn't say that one is everyone's, so someone might delete it thinking that it was
 theirs. One can still open there from a link (`carrel://books?shelf=…`), so PATCH and DELETE of a shared shelf answer 403 to an app below
 level 12 or without a level.
+
+### Added at level 11
+
+`GET /library/search-books` pages through all visible books that match `q` by title, author or ebook text. Set
+`transcripts=true` to include audiobook transcript matches. The response contains `items` and an exact `total`. Each item
+is a `BookSummary`, and each book appears once. Results are ordered by title and then by book ID. The default `limit` is
+60, the maximum is 500, and `offset` starts at zero. The apps use this endpoint for Select all in search. Against an older
+server, they select from the previews and passage book IDs returned by `GET /search`. [PR #170](https://github.com/oddrationale/carrel/pull/170)
+
+`GET /library/home` adds `hasOtherPeople`. It is true when another active account exists, so the apps can hide sharing
+actions on a one-person server. Both additions shipped in 0.9.0.
 
 ### Added at level 10
 
