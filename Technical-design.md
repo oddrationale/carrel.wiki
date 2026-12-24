@@ -189,7 +189,19 @@ With read-along data, a place in the text converts to a time in the audio and ba
 
 ### Review scheduling
 
-The scheduler is FSRS with a target of 90%. Again brings a card back in 10 minutes. Every person has their own schedule for a card. Undo voids that person's last review and restores only that card's schedule. New cards have a daily limit (10, 20 or 30); reviews have none, because a cap only builds a backlog.
+The scheduler is FSRS with a target of 90%. Again brings a card back in 10 minutes. Every person has their own schedule for a card. New cards have a daily limit (10, 20 or 30); reviews have none, because a cap only builds a backlog.
+
+#### Answers and Undo
+
+- **Every answer has an id** (`card_reviews.answer_id`), made on the device. Sent twice, or by two requests at once, it counts once. An id only means something for its own person.
+- **Two real answers to one card both count,** in the order they were given (`reviewed_at`, then the order of arrival). Apps send the time by the server's clock, so a device's own wrong clock doesn't matter much. The server never takes it for later than now or earlier than the card, and it's fixed on arrival.
+- **Each answer keeps the schedule from just before it** (`prev`). When one arrives late, or an older one is taken back, the later answers to that card are worked out again from there. Earlier answers and other cards aren't touched.
+- **Undo names the answer** and adds a row that voids it. If it arrives before its answer, a row with that id is kept, and the answer doesn't count when it comes.
+- **Taking back a late answer puts back exactly what it replaced,** which it noted on arrival (`replaced`). Answers given since go on from there. If something before or between the later answers changed meanwhile, or if the answer wasn't late, the later ones are worked out again with today's scheduler. For reviews from an older version that can give another due date.
+- **Apps from before level 26** send no id (`named` is false). Their Undo takes back the last such answer.
+- **On the device** (`packages/client/src/answers.ts`, for both apps) loading a card, answering and undoing wait for each other. The one answer that may not have arrived is kept on the device, for the person who gave it, and is made sure of before the next card is shown. Undo goes only by ids the server confirmed.
+
+#### Study days
 
 **Study days** turn at midnight in the person's own time zone (`services/study-day.ts`): new cards a day, today's reviews, study days and the days ahead, also in what agents are told. When a card is due doesn't depend on it.
 

@@ -51,6 +51,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 23 | December 24, 2026 | [What others will see, before sharing](#added-at-level-23) |
 | 24 | December 24, 2026 | [Sharing summaries, chapter notes and study guides](#added-at-level-24) |
 | 25 | December 24, 2026 | [What goes with someone's account](#added-at-level-25) |
+| 26 | December 24, 2026 | [Answers to cards with an id, and Undo by name](#added-at-level-26) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -61,6 +62,19 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 26
+
+So that an answer to a card can be sent again without counting twice, and Undo takes back exactly one answer. How it works is on [Technical design → Answers and Undo](Technical-design#answers-and-undo).
+
+| What | Field | What it is |
+|---|---|---|
+| POST `/review/:cardId` | `id?` | A UUID made on the device. The same answer sent again counts once and gets the same `review` back. 409 `other_answer` when the id was used for another card or rating |
+| | `answeredAt?` | When it was given, by the server's clock (`Carrel-Time`). Never taken for later than now, or for earlier than the card |
+| | response `review?` | `{ id, answeredAt, undone }`: the answer as the server has it. `undone`: it was taken back, also if that arrived first |
+| POST `/review/undo` | `{ reviewId, cardId }` | Takes back this answer. Twice does no harm. If the answer arrives later, it doesn't count |
+
+An app that sends no `id` works as before. With `{}` or no body, Undo takes back the person's last answer that came without an id, never one from a newer app.
 
 ### Added at level 25
 
@@ -586,7 +600,7 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   serves a learning card before it is due, so after Again the session ends with "N cards to try again in
   10 minutes" (`done.again`). `done` counts today's reviews, in the person's time zone
   (`Settings.timeZone`).
-- **Undo** voids one's own most recent review (any deck) and restores only that card's schedule; edits made since stay.
+- **Undo** takes back one's own answer, the one it names ([level 26](#added-at-level-26)) or else the last one without an id, and changes only that card's schedule; edits made since stay.
   404 `not_found` when there is nothing to undo, or when that card can't be seen any more.
 - **Sources**: `Source.path` is relative to `SOURCES_DIR` (`"."` is the folder itself). `POST /sources` accepts a
   relative path or an absolute one inside `SOURCES_DIR`, and starts a scan.

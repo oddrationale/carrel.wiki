@@ -100,8 +100,8 @@ Provide a local export for unsent work before a reset. The planned server export
 
 ## Build order
 
-1. Alongside offline books, make ebook and audiobook places survive interruption, restart and reconnection. [Offline books (#20)](https://github.com/oddrationale/carrel/issues/20)
-2. Add stable review identities, retry receipts and exact Undo for online study. Prove that existing schedules survive the transition.
+1. **Done.** Alongside offline books, make ebook and audiobook places survive interruption, restart and reconnection. [Offline books (#20)](https://github.com/oddrationale/carrel/issues/20)
+2. **Done.** Add stable review identities, retry receipts and exact Undo for online study. Prove that existing schedules survive the transition. How it works: [Answers and Undo](Technical-design#answers-and-undo). A device keeps one unconfirmed answer; several waiting answers come with step 5.
 3. Ship the local SQLite catalog and offline title search with a new Android APK. Verify account isolation and recovery before storing authored work.
 4. Deliver one bookmark end to end, including retry, another device, a missing source and recovery. Use that path for notes and highlights. [Annotations (#22)](https://github.com/oddrationale/carrel/issues/22)
 5. Prepare decks offline, predict schedules locally, and reconcile answers and exact Undo on reconnect.
