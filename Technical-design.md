@@ -329,6 +329,8 @@ Built in December 2026 as a small layer over access tokens (`services/oauth.ts`,
 
 **Web app.** A single-page app built to static files that the server serves. Audio uses the browser's media element and Media Session API. It has no offline mode.
 
+If a stream errors or stalls, the player holds the current or requested seek position and checks the file again with increasing pauses for up to five minutes. An online or visibility event can prompt an immediate check. It checks the signed-in file and the server's newer listening places before restarting. Progress writes keep the time the place changed, and the server compares times even when two devices try to save the first place at once. A hidden page can send its place with a keepalive request. iOS can suspend a silent page behind the lock screen, so the checks depend on when Safari runs the page. A refused automatic start leaves Play available for a tap.
+
 **Android app.** Its screens are native; the reader is `packages/reader` in `react-native-webview`, talking to the app over messages. `expo-audio` plays in the background with lock-screen controls. JavaScript, styles and images update over the air (EAS Update) while the native fingerprint stays the same; see [Deploying](Deploying#android-app-releases). It needs a connection to the server: downloads ([#20](https://github.com/oddrationale/carrel/issues/20)) and offline sync ([#21](https://github.com/oddrationale/carrel/issues/21)) aren't built.
 
 **Reader.** EPUBs only. It scrolls or turns pages, searches, and follows read-along spans: a tint on the spoken phrase and a rule in the margin. See [Narration and read-along](Narration-and-read-along).
