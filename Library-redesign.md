@@ -52,7 +52,8 @@ Show **What everyone will see** at the point where a change would affect the aud
 4. Add per-file and study-material sharing and the audience preview. Verify access changes with older apps and with an agent. [Per-item sharing (#219)](https://github.com/oddrationale/carrel/issues/219)
 5. Bring the same library, layouts and book page to Android after offline books and after each part has proved itself on the web. [Android redesign (#220)](https://github.com/oddrationale/carrel/issues/220), [Offline books (#20)](https://github.com/oddrationale/carrel/issues/20)
    - Built: the libraries and their shelves in one tab, covers and list, combined filters, saved views, series, search that stays where one is, and opening where one left off. All of it but the search also works without a connection. How it looks is on [Design decisions](Design-decisions#product-decisions-final).
-   - Next: reading places in the lists, then the book page, sharing single files and study material, and the preview before sharing.
+   - Built: reading places from every device in the lists, Continue and "Recently opened".
+   - Next: the book page, sharing single files and study material, and the preview before sharing.
 
 Check that a reader can shelve ten titles without searching again, explain why the same title appears on two shelves, and predict what someone else will see. Compare that prediction with the other reader’s view. Check actions at 390 pixels wide and make sure Continue takes the same number of steps.
 
