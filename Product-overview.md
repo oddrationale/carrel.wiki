@@ -499,11 +499,11 @@ The Android screens follow the clickable prototype that went through seven round
 
 ### Downloads on mobile
 
-The Android app can keep EPUBs and PDFs on the phone. Tap Download on the book page, and see there how far it is and when the book is really on the phone. Settings → Downloads lists the books on this phone with the space each one takes, and removes them. A download goes on by itself after a lost connection, from where it was. It needs the app to be open: if Carrel is closed, it goes on the next time it's opened, and the app says so.
+The Android app can keep EPUBs, PDFs and audiobooks on the phone. Tap Download on the book page, choose the ebook, the audiobook or both, and see there how far it is and when the book is really on the phone. Settings → Downloads lists the books on this phone with the space each one takes, and removes them. A download goes on by itself after a lost connection, from where it was. It needs the app to be open: if Carrel is closed, it goes on the next time it's opened, and the app says so.
 
-Audiobooks and the rest of this list are planned ([#20](https://github.com/oddrationale/carrel/issues/20)):
+The rest of this list is planned ([#20](https://github.com/oddrationale/carrel/issues/20)):
 
-- Download a book's ebook, audiobook or both, and its sync data, so read-along works offline.
+- Download the read-along data too, so read-along works offline.
 - Download whole shelves or series; "keep the next 2 books in this series downloaded".
 - Choose audio quality to save space, and Wi-Fi-only downloads.
 - Storage screen: space used per book, and optionally remove finished books automatically.
@@ -511,7 +511,7 @@ Audiobooks and the rest of this list are planned ([#20](https://github.com/oddra
 
 ### What works offline
 
-In the Android app, a downloaded EPUB or PDF opens without a connection at the place where the phone was, also after a restart or when the sign-in has ended. Places read offline are kept on the phone with the time of the move and sent when the connection returns. If the reader has got further on another device meanwhile, the app offers that place and never jumps to it. The rest of this table is planned. The web app continues to need the server.
+In the Android app, a downloaded EPUB, PDF or audiobook opens without a connection at the place where the phone was, also after a restart or when the sign-in has ended. An audiobook plays with the screen locked and from headphone buttons as usual. Places reached offline are kept on the phone with the time of the move and sent when the connection returns. If the reader has got further on another device meanwhile, the app offers that place and never jumps to it. The rest of this table is planned. The web app continues to need the server.
 
 | Offline | Needs the server |
 |---|---|
