@@ -1,6 +1,6 @@
 # Library redesign
 
-This is the design for the web and Android apps, decided on 24 December 2026. The web has it (steps 1 to 4 of the [build order](#build-order)). The library in the Android app has it too, from the release after 0.16.0; its book page and sharing are still to come ([#220](https://github.com/oddrationale/carrel/issues/220)). Each step should be useful on its own, and reading should take no extra step. [Library redesign (#215)](https://github.com/oddrationale/carrel/issues/215)
+This is the design for the web and Android apps, decided on 24 December 2026. The web has it (steps 1 to 4 of the [build order](#build-order)). The Android app has it too, with the book page and sharing as the last part ([#220](https://github.com/oddrationale/carrel/issues/220)). Each step should be useful on its own, and reading should take no extra step. [Library redesign (#215)](https://github.com/oddrationale/carrel/issues/215)
 
 ## What was hard
 
