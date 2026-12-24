@@ -266,10 +266,10 @@ At `/mcp`, over Streamable HTTP, for clients on the 2025 protocol versions and o
 | One's own other device | A code made on a device that is signed in |
 | Owner who can't sign in | A one-time link or code made on the server (`sign-in-link`) |
 | Someone else who can't sign in | A one-time link or code from the owner |
-| Claude, ChatGPT, Claude Code and Codex | OAuth 2.1; the person approves each connection to their own library and chooses read or read and write |
-| Scripts, and agents that can't sign in | Access tokens, read or read and write, made in Settings → Connections |
+| Claude, ChatGPT, Claude Code and Codex | OAuth 2.1; the person approves each connection to their own library and chooses Read only or Full access |
+| Scripts, and agents that can't sign in | Access tokens, Read only or Full access, made in Settings → Connections |
 
-Passwords are hashed with scrypt; tokens and codes are random and stored as SHA-256 hashes. Every request, job and agent tool says for whom it runs (`services/context.ts`), and `services/access.ts` decides what that person may see and change. Each route and tool declares who may use it. An agent someone connects can do what that person can, and nothing else; the owner's agents can't manage people.
+Passwords are hashed with scrypt; tokens and codes are random and stored as SHA-256 hashes. Every request, job and agent tool says for whom it runs (`services/context.ts`), and `services/access.ts` decides what that person may see and change. Each route and tool declares who may use it. An agent someone connects can do what that person can and nothing else, and never hands out access: it can't invite people, connect other agents or change how someone signs in ([AI agent → Access levels](AI-agent#access-levels)).
 
 ### Sessions, devices and one-time codes
 

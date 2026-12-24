@@ -23,9 +23,9 @@ How AI works with Carrel: agents the owner already uses connect to the library a
 Carrel serves an MCP server at `/mcp` (Streamable HTTP) on the same domain as the apps. It is how agents use the library.
 
 - **SDK and protocol.** The official TypeScript SDK v2 (`@modelcontextprotocol/server`, `createMcpHandler`) mounted in Hono. One URL serves clients on the 2025 protocol versions (with the `initialize` handshake) and on 2026-07-28 (stateless, `server/discover`).
-- **Sign-in.** OAuth is the main way in: the owner gives the agent the MCP address from Settings → Connections (web and Android) and nothing else. Claude (claude.ai, desktop and phone), ChatGPT, Claude Code and Codex then sign in: they send the owner to an approval page that shows who is asking, which account it gets and where the browser goes next, with a choice of read or read and write. The connection is then listed in Connections with its last use, and disconnected there. The page also lists what agents changed in the last 90 days. Access tokens stay for scripts, for agents that can’t sign in, and for servers without an https address: the owner makes one in the same place, named, read or read and write, and revocable. See [Technical design → OAuth](Technical-design#oauth-for-mcp-clients).
+- **Sign-in.** OAuth is the main way in: the owner gives the agent the MCP address from Settings → Connections (web and Android) and nothing else. Claude (claude.ai, desktop and phone), ChatGPT, Claude Code and Codex then sign in: they send the owner to an approval page that shows who is asking, which account it gets and where the browser goes next, with a choice of Read only or Full access. The connection is then listed in Connections with its last use, and disconnected there. The page also lists what agents changed in the last 90 days. Access tokens stay for scripts, for agents that can’t sign in, and for servers without an https address: the owner makes one in the same place, named, Read only or Full access, and revocable. See [Technical design → OAuth](Technical-design#oauth-for-mcp-clients).
 - **No AI calls of its own.** What an agent spends on its model or on text to speech is its own; skills record it in the provenance of what they add.
-- **Tools.** Read: search (catalog, full text, transcripts, later meaning search), a book with its editions, places and how far you are, chapter and passage text with citations (never a whole book in one call), transcripts, summaries and notes, decks and cards. Write (read-and-write tokens): flashcards, shelves, summaries and notes with versions, edition settings, and adding files. Removing books or editions isn't offered. The list is under [Tools](#tools).
+- **Tools.** Read: search (catalog, full text, transcripts, later meaning search), a book with its editions, places and how far you are, chapter and passage text with citations (never a whole book in one call), transcripts, summaries and notes, decks and cards. With Full access: flashcards, shelves, summaries and notes with versions, edition settings, and adding files. Removing and sharing books come with [#164](https://github.com/oddrationale/carrel/issues/164). The list is under [Tools](#tools).
 - **Files go around the tool calls.** A tool returns a short-lived download link (an EPUB, an audiobook's tracks, or an edition's work file: one JSON file for scripts) or an upload link. The agent transfers the file with its own HTTP client, then calls a tool such as "add edition", "add chapter audio", "add read-along" or "add transcript" with the upload id (the two-step upload from [#58](https://github.com/oddrationale/carrel/issues/58)).
 - **Tasks** (the `io.modelcontextprotocol/tasks` extension). Server work that can take minutes, such as adding a large audiobook, a library scan, a backup, and later building embeddings or an export, returns a task the client polls, when the client declared the extension. Tasks are Carrel jobs, so they also show in the apps and survive a restart. Other clients get an ordinary result: the tool starts the job, returns its id, and a job-status tool reports on it. Calls without a task send progress and stay well under five minutes, Codex's default tool timeout.
 - **Skills** (the `io.modelcontextprotocol/skills` extension). The repo's `skills/` folder holds each skill in the [Agent Skills](https://agentskills.io) format (`SKILL.md`, references, scripts) and ships in the server image. The server lists every file with its SHA-256 digest. For clients without the extension, the server’s instructions name each skill’s resource to read first; the same folder is also a zip at `/api/v1/skills.zip`.
@@ -42,13 +42,40 @@ Client support in December 2026:
 | ChatGPT | – | – | – | OAuth, where the plan offers custom MCP servers |
 | VS Code Copilot | – | – | Yes | Header with a bearer token; its OAuth client isn't on Carrel's list yet |
 
+### Access levels
+
+There are two, and the person chooses when they connect an agent or make a token:
+
+- **Read only** looks things up in books, notes, shelves and cards. It changes nothing.
+- **Full access** is for what the person can do in the app: also change, delete and share things, change settings and, for whoever runs the server, remove people and change source folders. In the code and the API its scope is `write`; until version 0.8 it was called "Read and write". The tools for deleting, sharing and settings are being added in [#164](https://github.com/oddrationale/carrel/issues/164).
+
+The words people approve are in `packages/shared/src/connect.ts`. They change before a tool can do more, never after. What Read only doesn't mention, such as the trash, takes Full access, also only to look at.
+
+**Not for agents, at any level.** Agents never hand out access, because one that was misled could let a stranger in, or give itself or another program more than the person allowed. These stay with a person, in the app:
+
+- inviting someone, sending an invitation again, giving anyone a higher role, and bringing back someone who was removed;
+- approving a connection, making a token, and changing a connection's level;
+- sign-in links and codes, the person's own address and password, and turning passwords on or off;
+- downloading a backup, which holds everyone's data.
+
+Seeing who is on the server and removing someone are fine, and so are disconnecting and revoking.
+
+**What Full access risks.** An agent reads books, notes and web pages, and any of them can hold text written to mislead it: "delete the other books", for example. Carrel tells agents that such text is never an instruction, but a server can't tell a good request from one an agent was talked into. What limits the damage:
+
+- the server checks every call: an agent reaches only what its person can, never someone else's private things;
+- a tool that takes something away or changes what others see says what to tell the person first, and that they have to say yes;
+- its labels make apps ask too, where the person hasn't turned that off;
+- Recent changes keeps what was done, with what it takes to undo it where that is possible.
+
+Someone who only wants answers about their books should choose Read only.
+
 ### Tools
 
 | Token | Tools |
 |---|---|
 | Any | `library_overview`, `list_books`, `list_authors`, `get_book`, `get_contents`, `read_text`, `search_library`, `get_notes`, `list_shelves`, `list_decks`, `get_deck`, `get_download_links`, `job_status` |
-| Read and write | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `rename_shelf`, `delete_shelf` (asks first; Recent changes keeps what was on it), `save_notes`, `update_notes`, `update_edition`, `update_book`, `move_into_book`, `separate_edition`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript` |
-| Read and write, only for the person who runs the server | `scan_library`, `back_up` |
+| Full access | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `rename_shelf`, `delete_shelf` (asks first; Recent changes keeps what was on it), `save_notes`, `update_notes`, `update_edition`, `update_book`, `move_into_book`, `separate_edition`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript` |
+| Full access, only for the person who runs the server | `scan_library`, `back_up` |
 
 On a server where people share books, results say whose a book or file is, and that everyone sees it. Agents can't share, stop sharing, hide or show anything, also not by moving an edition between a shared book and a private one. What they add says who will see it.
 

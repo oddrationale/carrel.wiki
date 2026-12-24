@@ -533,7 +533,7 @@ Since December 2026 the endpoint is also how agents do AI work for the library: 
 Requirements:
 
 - **Not behind the AI setting.** The endpoint makes no AI calls itself; whatever the agent spends is its own, and is recorded on what it adds.
-- **Writing is a separate permission.** The owner chooses read, or read and write (flashcards, shelves, summaries and notes, new files), for each access token and each connected app.
+- **Changing things is a separate permission.** The owner chooses Read only or Full access for each access token and each connected app. Full access is for what the person can do in the app, except hand out access: see [AI agent → Access levels](AI-agent#access-levels).
 - **Citations.** Every passage returned carries the book, position and a link that opens the app at that spot.
 - **Sensible limits.** Claude gets passages and chapters, not whole books in one call.
 - **Per-connection control.** The owner sees each connected app and access token, which client last used it and when, and what agents changed in the last 90 days, and can revoke it.
