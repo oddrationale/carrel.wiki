@@ -209,6 +209,13 @@ If something fails, the release stays a draft and nobody gets it. Run the failed
 
 The workflows use GitHub's own short-lived token; there is no personal token to look after. The price is that GitHub waits for somebody to start CI on release-please's pull request, which `mise run release` does with your `gh` login. It verifies the bot branch, the version-only changes and notes, successful checks and Codex review before merging. Codex doesn't look at the bot's pull request by itself, so the command asks it, once for each commit, and waits up to 20 minutes. If it stops because of the review, handle what came back and run the command again. If an open release pull request isn't what it expects, it stops and says what is different. The first release took about 20 minutes from there to publication.
 
+**One release at a time.** `mise run release` can be run again at any point:
+
+- When a release is merged but not published yet, it waits for that one and ends there. What was merged since then is for the next run.
+- When the newest release isn't live, it makes no other, and names the command that takes that one live. It goes by the branch `live` and by the record that `release:live` keeps on your computer: the branch moves before the server is looked at and before the apps get their update, so on another computer a release can count as live a few minutes too early.
+- `-- --skip=0.6.0` leaves that version behind: one whose build failed for good, or one that was taken back or isn't to go live. It can't skip one that is still being built.
+- A question that gets no answer is asked again for about four minutes, in `release:live` too. A merge is never repeated: it looks whether the first one arrived.
+
 **The Android app is only built again when it has to be.** The fingerprint says whether anything native changed. If it is that of the latest release, that release's file is attached to the new one under its own name (`carrel-0.5.1.apk` can be the APK of 0.6.0), after checking its sha256, its signature and what is inside (`apps/admin/src/release/reuse.ts`). `android.version` in `release.json` says which version it was built for. A new phone gets everything newer over the air. A new one is built when the native part changed, when the app in the file is below this release's `MIN_APP_API_LEVEL`, when anything can't be checked, and when you ask for it: `mise run release -- --new-app`, or the label `build: new app` on the release pull request before it is merged.
 
 **Release → Run workflow** by hand is a dry run: it builds and tries both images, keeps a test APK with a disposable key and publishes nothing. That APK cannot update an installed release.
