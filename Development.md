@@ -174,7 +174,7 @@ This builds the shared packages, then runs every package's tests at the same tim
 
 | Workflow | When | What it does |
 |---|---|---|
-| **CI** (`ci.yml`) | Every pull request, and every push to `main` | `check` (format, lint, types), `test`, `image` (builds the server image for amd64 and starts a server and worker from it), `android` (bundles the app's JavaScript) and `fingerprint` (does the app's native part change?) |
+| **CI** (`ci.yml`) | Every pull request, and every push to `main` | `check` (format, lint, types), `test` (the server's tests in four parts and everything else in a fifth, each on its own runner; `test` passes when all of them did), `image` (builds the server image for amd64 and starts a server and worker from it), `android` (bundles the app's JavaScript) and `fingerprint` (does the app's native part change?) |
 | **Title** (`title.yml`) | Every pull request | Checks that the title can be a line in the release notes |
 | **Updates** (`updates.yml`) | After CI, and every two hours | Merges routine [dependency updates](#dependency-updates) |
 | **Main health** (`main-health.yml`) | After CI and Release PR on `main` | Opens an issue labelled `main: red` when something fails there, and closes it when it passes again |
