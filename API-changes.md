@@ -70,7 +70,9 @@ Full access token with `Carrel-Agreed`, answers 409 `not_agreed` or `changed`, a
 - A token needs a mark unless everything is like that already. Then nothing changes, and it's no failure.
 - One mark is for all books of a request, in whatever order they are named. Each is checked again when it's its turn. One that is
   different by then stays as it is and is in `failed`. When none could be done because they changed, the answer is 409 `changed`.
-- For how long a mark counts, see [Technical design](Technical-design#what-a-person-has-to-agree-to).
+- Since this level a mark counts for one change, and for a day at most. That goes for every operation that takes one, also those from
+  levels 15 to 17. An app that asks right before it makes the change needs nothing new. See
+  [Technical design](Technical-design#what-a-person-has-to-agree-to).
 - In the effects of `deleteEdition`, `lost.place` is true only when the person has a place in that edition.
 
 ### Added at level 17
