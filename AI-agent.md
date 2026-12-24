@@ -15,6 +15,7 @@ How AI works with Carrel: agents the owner already uses connect to the library a
 | Where paid work runs | On the agent's side, with its own model and provider keys. Skills record what they spent in the provenance of what they add. |
 | Cost approval | In the skills: make an estimate, show it, ask, and only then start. Carrel doesn't enforce it; the provider key's own spending cap is the backstop. |
 | What tools never do | Hand out access: invite people, approve connections, make tokens or change how someone signs in. See [Access levels](#access-levels). |
+| Several people | A connection belongs to one person. Its tools see and change only what that person may: their own books and what is shared with them. |
 | Deleting and sharing | Only with Full access, and only after the tool has said what to tell the person first. See [Asking first](#asking-first). |
 | How AI appears in the app | As what agents made (editions, summaries, notes, cards, with who made them), how to connect one, and what they changed lately. |
 | Spoilers | A tool that returns book text says how far the reader has got, and the skills keep to it unless asked. |
@@ -198,4 +199,3 @@ Carrel had an AI librarian of its own for a short while: a chat in the apps, run
 ## Open questions
 
 - **Skills over MCP is in beta** and Codex doesn't support it yet; the download covers that, and it is worth checking each release.
-- **More than one user:** a tool sees and changes only what the person behind the token may. Carrel still has one user ([#41](https://github.com/oddrationale/carrel/issues/41)).
