@@ -47,7 +47,7 @@ Client support in December 2026:
 | Token | Tools |
 |---|---|
 | Any | `library_overview`, `list_books`, `list_authors`, `get_book`, `get_contents`, `read_text`, `search_library`, `get_notes`, `list_shelves`, `list_decks`, `get_deck`, `get_download_links`, `job_status` |
-| Read and write | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `save_notes`, `update_notes`, `update_edition`, `update_book`, `move_into_book`, `separate_edition`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript` |
+| Read and write | `add_cards`, `update_card`, `create_shelf`, `add_to_shelf`, `remove_from_shelf`, `rename_shelf`, `delete_shelf` (asks first; Recent changes keeps what was on it), `save_notes`, `update_notes`, `update_edition`, `update_book`, `move_into_book`, `separate_edition`, `create_upload_link`, `add_book`, `add_edition`, `add_chapter_audio`, `add_read_along`, `add_transcript` |
 | Read and write, only for the person who runs the server | `scan_library`, `back_up` |
 
 On a server where people share books, results say whose a book or file is, and that everyone sees it. Agents can't share, stop sharing, hide or show anything, also not by moving an edition between a shared book and a private one. What they add says who will see it.
