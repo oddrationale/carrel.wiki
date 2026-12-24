@@ -11,11 +11,13 @@ The code is at [github.com/oddrationale/carrel](https://github.com/oddrationale/
 
 ## Design
 
+- The planned library views, shelf tools and per-item sharing are described in [Library redesign](Library-redesign).
 - [Design decisions](Design-decisions): what the reviewed Android prototype decided about screens, copy and visual tokens.
 - [Design assets](Design-assets): the design system, the prototype files and a gallery of every screen.
 
 ## Engineering
 
+- The mobile queue, reading places and review rules are described in [Offline sync](Offline-sync).
 - [Technical design](Technical-design): how Carrel is built: architecture, stack, data, API and versions, sign-in.
 - [AI agent](AI-agent): how agents (Claude, ChatGPT, Claude Code, Codex) use the library through Carrel's MCP server, and the skills it offers them.
 - [Development](Development): set up the toolchain with mise, run Carrel locally, test, and build the APK.

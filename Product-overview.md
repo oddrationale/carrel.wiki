@@ -57,7 +57,7 @@ The rest of this page is the full design, from before AI work moved to outside a
 - **Your files stay yours.** Books stay in open formats on disk. Carrel's data can always be exported, and the library is still usable if Carrel goes away.
 - **Never touch originals.** Conversions, fixes and AI output are new files or new versions. The source file is kept.
 - **AI is optional and visible.** AI work is done by agents you connect, with their own models and accounts; later also by a built-in librarian that is off until you turn it on. An agent asks before paid work and says what it will cost, and what it spent is recorded on what it made. Anything the AI made, except flashcards, is labeled as such, and its sources are shown.
-- **Offline is normal, not an error.** On mobile, a downloaded book works fully without a connection, and changes sync when it returns.
+- **Offline is normal.** The mobile plan lets readers open downloaded books without a connection and sync supported changes when it returns.
 - **One place per thing.** Progress, highlights and notes for a book live with the book, not with a file or a device.
 - **Agents do what you can, but never hand out access.** Through the MCP endpoint an agent with Full access can look things up, add, change, delete and share, and is told to ask you before it deletes or shares. It can't invite people, make access tokens or change how you sign in. A Read only agent changes nothing.
 - **The library is the archive.** Every imported file is kept, including formats Carrel can't open, such as KFX. The server is the long-term home and backup of everything you own.
@@ -214,7 +214,7 @@ The reader opens EPUB and PDF in the app on every platform, and should feel as g
 
 ### Navigation and memory
 
-- Progress is saved continuously and synced across devices; when another device is further ahead, the app offers to jump there.
+- Progress is saved as you read. Across devices the latest real move wins, including a move back. The app can offer an alternate place when it is unsure which move came last.
 - Opening a book lands on the last sentence you read, about a third of the way down, with a mark in the margin until you scroll. Tapping the book's title in the top bar opens the chapter list.
 - Go back after following a link or footnote.
 - Search within the book (see Search).
@@ -505,15 +505,17 @@ The Android screens follow the clickable prototype that went through seven round
 
 ### What works offline
 
-| Works offline | Needs the server |
+These are planned mobile capabilities. The web app continues to need the server.
+
+| Planned for offline | Needs the server |
 |---|---|
 | Reading and listening to downloaded books | Streaming books not downloaded |
 | Read-along for downloaded linked books | Library-wide full-text and meaning search |
-| Highlights, notes, bookmarks | AI librarian |
+| Creating and editing highlights, notes and bookmarks | Agent connections and AI work |
 | Flashcard review | Conversion jobs |
-| Search within downloaded books and the catalog | Metadata editing |
+| Search within downloaded books and the catalog | Sharing, deletion, shelf changes and book details |
 
-Everything done offline is queued and synced when the connection returns. If the same book was used on two devices, progress takes the furthest position (with an offer to go back), and annotations merge.
+Carrel queues supported changes and sends them when the connection returns. The latest real move wins, even when it goes back. If the order is unclear, Carrel keeps and offers the other place. Independent annotations appear together and conflicting edits keep both versions. Shared downloads stay readable until the phone next reaches the server, when Carrel removes material the reader can no longer access and preserves their own unsent work. See [Offline sync](Offline-sync).
 
 ### Access away from home
 
@@ -572,11 +574,13 @@ Carrel works for one person, and for a family on one server. Everything personal
 - Someone who is removed is signed out at once and can be brought back for 30 days. Then their private things are deleted for good.
 - Whoever runs the server can reach its files and backups. People are told so before they accept.
 - Each server also has one shared library. Anyone can share their own books, one at a time or many at once, and stop again. A shared book shows in everyone's library, with who shared it.
-- Only files are shared. Notes, highlights, flashcards and reading places are always private.
+- Today, readers share books and edition files. Highlights, personal notes, flashcards, review history, and reading and listening places always stay private.
 - Anyone can add a file, such as a narration, to a book someone else shared. It is theirs and private until they share it with everyone on that book. The book's owner can hide it from others.
 - The shared library has shelves of its own. Everyone sees them, and anyone can make one and put shared books on it. Whoever made a shelf, and whoever runs the server, can rename or delete it. Everyone's own shelves stay private, and can hold shared books too.
 - When someone stops sharing a book, or deletes it for good, the others keep what they added, in a book of their own. What a removed person shared stays shared and becomes the server owner's.
 - Sign-in that is easy on mobile and stays signed in; device list with remote sign-out.
+
+The planned [library redesign](Library-redesign) adds Covers and List for the same books, remembers where the library was left, and shows the audience before a sharing change. It also lets a book owner share individual ebooks, audiobooks and PDFs and keep others private. Study guides, summaries, workbooks and similar materials will be shareable individually, whether uploaded, generated or written in Carrel. A shared guide stays up to date for everyone who can see it. A new file on an already shared book will start private, with a choice to share it.
 
 ### AI and privacy
 

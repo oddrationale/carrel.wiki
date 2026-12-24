@@ -105,7 +105,7 @@ Postgres and the library files are all the state there is. The schema is in `app
 
 Every book has an owner (`books.owner_id`), and so do places, shelves (except [the shared library's](#shelves-of-the-shared-library)), personal settings, source folders and what needs a look (`user_id`). An edition came with its book unless `editions.added_by` says that someone else added it. `books.shared_at`, and `shared_at` and `hidden_at` on editions added by someone else, are for [sharing](#sharing-a-book). Transcripts and read-along are seen by whoever sees every edition they were made from.
 
-Decks and notes belong to whoever made them (`owner_id`), on any book they can see, and are private. Flashcards and notes are never shared ([#41](https://github.com/oddrationale/carrel/issues/41)): only files can be. `decks.shared_at` and `derived_items.shared_at` aren't used and go in a later clean-up. Each person has at most one deck per book, made with their first card (or when they open or import a book of their own).
+Decks and notes belong to whoever made them (`owner_id`), on any book they can see, and are private. Personal notes and flashcards are always private. Today books and their edition files can be shared ([#41](https://github.com/oddrationale/carrel/issues/41)). Sharing study guides and similar materials is planned in the [library redesign](Library-redesign#who-can-see-what). `decks.shared_at` and `derived_items.shared_at` aren't used and go in a later clean-up. Each person has at most one deck per book, made with their first card (or when they open or import a book of their own).
 
 How a card goes for someone is always theirs alone: its schedule and whether it is put aside (`card_states`), their reviews (`card_reviews.user_id`), and so also undo, statistics and new cards a day. A card without a row in `card_states` is new to that person. The schedule columns on `cards` are from before, no longer used, and stay until a later clean-up.
 
@@ -142,7 +142,7 @@ The API can do this from level 7, and both apps have the screens ([#41](https://
 
 `hidden_at` is also set on a new file of the owner's own, when an agent added it to a shared book without the owner having been asked about that. They show it on the book page or through an agent.
 
-Whoever sees a shared book can add editions, notes and cards to it. Those are theirs and private. Only editions (the files) can be shared, one at a time; notes and flashcards stay their maker's alone. A transcript or read-along follows its editions. The book's owner can hide an edition someone shared: then only the two of them see it, and only the owner can undo that. Whoever added it is told so quietly (`Edition.hiddenByOwner`), and nobody else is. Nobody is told that someone has something private on a book, also not by "this book already has that file".
+Today, whoever sees a shared book can add editions, notes and cards to it. A contributed edition starts private and its contributor can share it separately. An edition the owner adds through the app generally follows the book's audience. Personal notes and flashcards stay with their maker. A transcript or read-along follows its editions. The book's owner can hide an edition someone shared: then only the two of them see it, and only the owner can undo that. Whoever added it is told so quietly (`Edition.hiddenByOwner`), and nobody else is. Nobody is told that someone has something private on a book, also not by "this book already has that file".
 
 | What happens | The book's owner | Someone who added things | Someone who only reads |
 | --- | --- | --- | --- |
@@ -161,6 +161,8 @@ When someone stops sharing, the answer doesn't say whether others kept anything,
 A queued or running upload to a book that stops being shared goes on in its adder's own book.
 
 All rules are in `services/access.ts`, table by table.
+
+The [library redesign](Library-redesign#who-can-see-what) plans audience controls for each of the owner's editions and for shareable study guides, summaries, workbooks and similar items. Highlights, personal notes, flashcards, review history, and reading and listening places always stay private.
 
 ### Editions, provenance and derived content
 
@@ -342,11 +344,15 @@ Built in December 2026 as a small layer over access tokens (`services/oauth.ts`,
 
 **Web app.** A single-page app built to static files that the server serves. Audio uses the browser's media element and Media Session API. It has no offline mode.
 
-If a stream errors or stalls, the player holds the current or requested seek position and checks the file again with increasing pauses for up to five minutes. An online or visibility event can prompt an immediate check. It checks the signed-in file and the server's newer listening places before restarting. Progress writes keep the time the place changed, and the server compares times even when two devices try to save the first place at once. A hidden page can send its place with a keepalive request. iOS can suspend a silent page behind the lock screen, so the checks depend on when Safari runs the page. A refused automatic start leaves Play available for a tap.
+If a stream errors or stalls, the player holds the current or requested seek position and checks the file again with increasing pauses for up to five minutes. An online or visibility event can prompt an immediate check. It checks the signed-in file and the server's newer listening places before restarting. Progress writes carry the time the place changed. A hidden page can send its place with a keepalive request. iOS can suspend a silent page behind the lock screen, so the checks depend on when Safari runs the page. A refused automatic start leaves Play available for a tap.
 
 **Android app.** Its screens are native; the reader is `packages/reader` in `react-native-webview`, talking to the app over messages. `expo-audio` plays in the background with lock-screen controls. JavaScript, styles and images update over the air (EAS Update) while the native fingerprint stays the same; see [Deploying](Deploying#android-app-releases). It needs a connection to the server: downloads ([#20](https://github.com/oddrationale/carrel/issues/20)) and offline sync ([#21](https://github.com/oddrationale/carrel/issues/21)) aren't built.
 
 **Reader.** EPUBs only. It scrolls or turns pages, searches, and follows read-along spans: a tint on the spoken phrase and a rule in the margin. See [Narration and read-along](Narration-and-read-along).
+
+## Offline sync
+
+The planned mobile sync keeps a durable queue on the device and refreshes complete, authorized parts of the library. Postgres remains authoritative. The latest real move wins, including a deliberate move back. When the order is uncertain, keep an alternate place and offer it to the reader. A cross-format jump remains an explicit choice. The plan, data rules and tests are in [Offline sync](Offline-sync).
 
 ## Deployment
 

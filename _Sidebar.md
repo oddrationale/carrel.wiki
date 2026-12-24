@@ -5,10 +5,12 @@
 - [Deploying](Deploying)
 
 **Design**
+- [Library redesign](Library-redesign)
 - [Design decisions](Design-decisions)
 - [Design assets](Design-assets)
 
 **Engineering**
+- [Offline sync](Offline-sync)
 - [Technical design](Technical-design)
 - [AI agent](AI-agent)
 - [Development](Development)
