@@ -56,7 +56,7 @@ The rest of this page is the full design, from before AI work moved to outside a
 
 - **Your files stay yours.** Books stay in open formats on disk. Carrel's data can always be exported, and the library is still usable if Carrel goes away.
 - **Never touch originals.** Conversions, fixes and AI output are new files or new versions. The source file is kept.
-- **AI is optional and visible.** AI work is done by agents you connect, with their own models and accounts; later also by a built-in librarian that is off until you turn it on. An agent asks before paid work and says what it will cost, and what it spent is recorded on what it made. Anything the AI made, except flashcards, is labeled as such, and its sources are shown.
+- **AI is optional and visible.** AI work is done by agents you connect, with their own models and accounts. An agent asks before paid work and says what it will cost, and what it spent is recorded on what it made. Anything the AI made, except flashcards, is labeled as such, and its sources are shown.
 - **Offline is normal.** The mobile plan lets readers open downloaded books without a connection and sync supported changes when it returns.
 - **One place per thing.** Progress, highlights and notes for a book live with the book, not with a file or a device.
 - **Agents do what you can, but never hand out access.** Through the MCP endpoint an agent with Full access can look things up, add, change, delete and share, and is told to ask you before it deletes or shares. It can't invite people, make access tokens or change how you sign in. A Read only agent changes nothing.
@@ -419,7 +419,7 @@ The librarian is off until you enable it in settings, because every question cos
 
 ### Librarian name
 
-There is one personal librarian for all your reading and the whole library; there are no per-book librarians. In version 1 it is called Carrel and speaks in a plain, neutral voice. You can rename it in Settings (Librarian's name, with "Use "Carrel"" to put the default back), and the name shows in chats and on the Ask button. Personalities, including named literary librarians, are planned for a later version.
+There is one personal librarian for all your reading and the whole library; there are no per-book librarians. In version 1 it is called Carrel and speaks in a plain, neutral voice. You can rename it in Settings (Librarian's name, with "Use "Carrel"" to put the default back), and the name shows in chats and on the Ask button. Personalities, including named literary librarians, were meant for a later version; they are no longer planned.
 
 ## AI conversion tools
 
@@ -568,7 +568,7 @@ Requirements:
 
 ### Export everything
 
-One action exports the whole library's data: catalog, progress, annotations, flashcards and review history, librarian chats, and sync data, in open formats (JSON, CSV, Markdown, EPUB). The book files themselves are already plain files on disk.
+One action exports the whole library's data: catalog, progress, annotations, flashcards and review history, and sync data, in open formats (JSON, CSV, Markdown, EPUB). The book files themselves are already plain files on disk.
 
 ## Users, privacy and data ownership
 
@@ -608,7 +608,7 @@ The [library redesign](Library-redesign) adds Covers and List for the same books
 
 ## Roadmap
 
-The first phase replaces a desktop ebook viewer and a folder of M4B files with one library; each later phase adds a layer that is useful on its own. Phases and planned features (including librarian personas, podcasts, iOS and more) are tracked as [GitHub issues](https://github.com/oddrationale/carrel/issues) and [milestones](https://github.com/oddrationale/carrel/milestones).
+The first phase replaces a desktop ebook viewer and a folder of M4B files with one library; each later phase adds a layer that is useful on its own. Phases and planned features (including podcasts, iOS and more) are tracked as [GitHub issues](https://github.com/oddrationale/carrel/issues) and [milestones](https://github.com/oddrationale/carrel/milestones).
 
 ## Decisions
 
@@ -624,7 +624,7 @@ The first phase replaces a desktop ebook viewer and a folder of M4B files with o
 | AI spending | Off by default. Heavy jobs (transcription, sync, narration, conversions) need a cost ceiling approved first ("Approve up to $64" for an estimate of about $58: the estimate plus 10%, rounded up to whole dollars) and stop to ask again if they would cost more. Their charges count as they happen; Stop adds nothing and refunds nothing. Chats and AI-made cards use the monthly budget without asking. One spending total covers all of it, up to a monthly limit. |
 | When AI runs | Only on demand: transcription, read-along sync, narration, conversions, chapter names and flashcard drafts each run when asked, never automatically. |
 | AI and the app | The AI can do anything the UI can, through the librarian, MCP and API. |
-| Librarian | One personal librarian for all your reading, called Carrel by default and renameable. Personas are tabled for a later version. |
+| Librarian | One personal librarian for all your reading, called Carrel by default and renameable. Taken out since, and not planned (see [AI agent](AI-agent#the-built-in-librarian)). |
 | Spoiler protection | On by default for fiction, off for nonfiction, switchable per book. |
 | Offline librarian | Not planned. Local models aren't good enough yet. |
 | AI-narrated audiobooks | No restrictions; they are ordinary files in the owner's library. |
