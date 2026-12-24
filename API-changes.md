@@ -41,6 +41,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 13 | December 23, 2026 | [PDFs open in the reader](#added-at-level-13) |
 | 14 | December 24, 2026 | [When a reading place was reached, and whose it is](#added-at-level-14) |
 | 15 | December 24, 2026 | [Previews, and removing an edition with a token](#added-at-level-15) |
+| 16 | December 24, 2026 | [The trash and older audio with a token](#added-at-level-16) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -52,6 +53,24 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
 
+### Added at level 16
+
+An access token can use the trash and delete older audio, once the person agreed
+([#211](https://github.com/oddrationale/carrel/issues/211)). The mark works as at [level 15](#added-at-level-15): each of these takes a
+Full access token with `Carrel-Agreed`, answers 409 `not_agreed` or `changed`, and can be looked at with `POST /preview`.
+
+| What | `operation` | When a token needs a mark |
+|---|---|---|
+| DELETE `/books/:id` (to the trash) | `trashBook` | Unless it's in the trash already |
+| POST `/trash/:id/restore` | `restoreBook` | Only when others see the book again |
+| DELETE `/trash/:id` | `deleteTrashedBook` | Always |
+| DELETE `/editions/:id/replaced` | `deleteReplacedAudio` | Unless there is no older audio |
+
+- GET `/trash` also takes a Full access token. DELETE `/trash`, which empties it, stays with people.
+- In the effects of `trashBook`, `undo.days` says for how long a book that is moved now can be put back. For one that is there already it's
+  `undo.deleteAfter` instead: from when on it's deleted for good.
+- Moving a book to the trash that is there, or deleting older audio where there is none, changes nothing and is no failure.
+
 ### Added at level 15
 
 A change can be looked at before it's made, and an access token can remove an edition once the person agreed
@@ -60,7 +79,7 @@ A change can be looked at before it's made, and an access token can remove an ed
 
 | What | Answer | What changed |
 |---|---|---|
-| POST `/preview` | `{ ask, mark, effects }` | New. Takes `{ operation, input }`, where `operation` is the change's `operationId`, and changes nothing. `effects` has the facts of what it would do now, `ask` whether a person has to agree first when an agent does it. Only `deleteEdition` (`{ id }`) so far. It takes a session or a Full access token, and fails where the change would. 409 `busy` when something else is changing the same book |
+| POST `/preview` | `{ ask, mark, effects }` | New. Takes `{ operation, input }`, where `operation` is the change's `operationId`, and changes nothing. `effects` has the facts of what it would do now, `ask` whether a person has to agree first when an agent does it. At this level only `deleteEdition` (`{ id }`). It takes a session or a Full access token, and fails where the change would. 409 `busy` when something else is changing the same book |
 | DELETE `/editions/:id` | `{ ok }` | Also takes a Full access token, with the `mark` in the header `Carrel-Agreed`. 409 `not_agreed` without it, 409 `changed` when it doesn't fit (any more). Both have the current answer of `/preview` in `error.preview` |
 | POST `/needs-a-look/:id` | | 409 `settled` when it was settled in another way meanwhile |
 | POST `/books/:id/derived` | | 400 `bad_source` also when `scope.start` or `scope.end` names an edition that isn't in the book. Before, only `sources` and `scope.editionId` were checked |
