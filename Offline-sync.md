@@ -106,7 +106,7 @@ Provide a local export for unsent work before a reset. The planned server export
    - Done: the server gives the whole catalog with a tag, and the app keeps it. How it works: [Books on the phone](Technical-design#clients).
    - Done, for the release after 0.16.0: the library's lists, shelves, authors, series, filters and saved views come from the copy, with and without a connection. Covers someone has looked at in a list are kept too. ([Android redesign (#220)](https://github.com/oddrationale/carrel/issues/220))
    - Done, for the same release: where they were in each book, from [`GET /library/places`](API-changes#added-at-level-28), in Continue, "Recently opened" and the lists. A place that hasn't been sent from this phone always counts before the server's. How it works: [Books on the phone](Technical-design#clients).
-   - Next: title search.
+   - Done, for the release after 0.17.1: searching titles, authors and series without a connection, in the copy. Searching inside books needs the server.
    - Waits for an app that is installed by hand: the covers of the whole library, only on a connection that isn't metered. The installed app can't tell. ([#285](https://github.com/oddrationale/carrel/issues/285))
    - Later: SQLite, which needs a new Android APK. It has to be there before step 4, where a change and its place in the queue are saved together.
 4. Deliver one bookmark end to end, including retry, another device, a missing source and recovery. Use that path for notes and highlights. [Annotations (#22)](https://github.com/oddrationale/carrel/issues/22)
