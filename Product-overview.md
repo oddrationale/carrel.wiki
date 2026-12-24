@@ -123,8 +123,8 @@ Unsupported files are kept with the book and can be downloaded, so nothing is lo
 - **Calibre import.** Point Carrel at a Calibre library. It reads titles, authors, series, tags, ratings, identifiers, covers, descriptions and custom columns. Calibre is an import source; after import, Carrel owns the library.
 - **Audiobook folder import.** Point Carrel at an audiobook folder, such as Libation's output. It reads embedded tags and chapters, folder names (including `[ASIN]`), cover art and companion PDFs. A folder of MP3s becomes one audiobook, with tracks in order.
 - **Sources.** Calibre libraries, audiobook folders and other folders are added as sources in settings. Carrel watches them, and new files appear in the library on their own, the way Plex libraries work. This covers new Libation downloads and books saved by other tools.
-- **Upload.** Everyone, whoever runs the server included, chooses files or drops them on Add books in the web app. A large audiobook may take hours over a slow connection: it goes on after interruptions. The Android app points there; sharing a file to it isn't built yet ([#6](https://github.com/oddrationale/carrel/issues/6)).
-- **Needs a look.** Nothing waits in a queue. A book Carrel is unsure about (a possible duplicate, an unmatched pair, missing metadata) is added anyway and listed under Needs a look on Add books, with its reason, the evidence and a one-tap fix (Merge, Find details). Nothing is guessed silently.
+- **Upload.** Everyone, whoever runs the server included, chooses files or drops them on Upload books in the web app. A large audiobook may take hours over a slow connection: it goes on after interruptions. The Android app points there; sharing a file to it isn't built yet ([#6](https://github.com/oddrationale/carrel/issues/6)).
+- **Needs a look.** Nothing waits in a queue. A book Carrel is unsure about (a possible duplicate, an unmatched pair, missing metadata) is added anyway and listed under Needs a look on Upload books, with its reason, the evidence and a one-tap fix (Merge, Find details). Nothing is guessed silently.
 
 ### Metadata
 
@@ -142,11 +142,13 @@ Unsupported files are kept with the book and can be downloaded, so nothing is lo
 - Saved filters become smart shelves.
 - Grid (covers) and list (details) layouts.
 - A Continue reading/listening row at the top of the home screen.
+- On a server with more than one person, **My library** (books one added) and the **Shared library** are separate places, each with its own shelves, and **All books I can open** covers both. A shelf's page says which library it is in and who sees it.
 
 ### Selecting books
 
 Select several books directly in the library to share them, stop sharing, add them to a shelf or take them off the current
-shelf. Long-press on Android or touch screens, or use the tick on the web. The ⋯ menu also offers “Select”. The selection
+shelf. On the web there is a Select button beside the layout controls, and a tick on each book. On Android or touch
+screens, long-press; the Android ⋯ menu also offers “Select”. The selection
 stays while you browse, filter or search. The action bar shows the total selected, and each action confirms how many books
 it can change. If the connection drops while sharing, you can check how many are done and choose “Share the rest”.
 
