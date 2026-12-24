@@ -103,8 +103,10 @@ Provide a local export for unsent work before a reset. The planned server export
 1. **Done.** Alongside offline books, make ebook and audiobook places survive interruption, restart and reconnection. [Offline books (#20)](https://github.com/oddrationale/carrel/issues/20)
 2. **Done.** Add stable review identities, retry receipts and exact Undo for online study. Prove that existing schedules survive the transition. How it works: [Answers and Undo](Technical-design#answers-and-undo). A device keeps one unconfirmed answer; several waiting answers come with step 5.
 3. **Begun.** The library's lists and title search without a connection. The catalog alone doesn't need a database, so this goes over the air first, with the catalog in a file. [The plan](https://github.com/oddrationale/carrel/issues/21#issuecomment-8037965688)
-   - Done: the server gives the whole catalog with a tag, and the app keeps it. No screen shows it yet. How it works: [Books on the phone](Technical-design#clients).
-   - Next: the library's lists on top of it, together with the [Android redesign (#220)](https://github.com/oddrationale/carrel/issues/220), then title search.
+   - Done: the server gives the whole catalog with a tag, and the app keeps it. How it works: [Books on the phone](Technical-design#clients).
+   - Done, for the release after 0.16.0: the library's lists, shelves, authors, series, filters and saved views come from the copy, with and without a connection. Covers someone has looked at in a list are kept too. ([Android redesign (#220)](https://github.com/oddrationale/carrel/issues/220))
+   - Next: where they were in each book, from [`GET /library/places`](API-changes#added-at-level-28), in Continue, "Recently opened" and the lists. A place that hasn't been sent from this phone always counts before the server's. Then title search.
+   - Waits for an app that is installed by hand: the covers of the whole library, only on a connection that isn't metered. The installed app can't tell. ([#285](https://github.com/oddrationale/carrel/issues/285))
    - Later: SQLite, which needs a new Android APK. It has to be there before step 4, where a change and its place in the queue are saved together.
 4. Deliver one bookmark end to end, including retry, another device, a missing source and recovery. Use that path for notes and highlights. [Annotations (#22)](https://github.com/oddrationale/carrel/issues/22)
 5. Prepare decks offline, predict schedules locally, and reconcile answers and exact Undo on reconnect.

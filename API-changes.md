@@ -55,6 +55,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 25 | December 24, 2026 | [What goes with someone's account](#added-at-level-25) |
 | 26 | December 24, 2026 | [Answers to cards with an id, and Undo by name](#added-at-level-26) |
 | 27 | December 24, 2026 | [The whole library at once, and smaller covers](#added-at-level-27) |
+| 28 | December 24, 2026 | [Where someone was last in each book](#added-at-level-28) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -65,6 +66,17 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 28
+
+For the lists that the Android app makes from its copy of the library. The catalog leaves places out, because they change with every page.
+
+| What | Field | What it is |
+|---|---|---|
+| GET `/library/places` | `items[]` | One for every book the person sees and has opened, the last opened first. `bookId`, and as in a book's `progress`: `fraction`, `label`, `kind` and `updatedAt` |
+| | `items[].finished` | Whether they have finished it, in any edition that counts |
+
+The place is the last one in any edition that is part of the book for that person. An excerpt, adaptation or companion counts only when they see nothing else of the book. Only their own places are in it, and none in a book or file they don't see at that moment. It fills lists: a book still opens with the place in its own edition (`GET /progress`). Agents don't get it.
 
 ### Added at level 27
 

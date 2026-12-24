@@ -1,6 +1,6 @@
 # Library redesign
 
-This is the design for the web and Android apps, decided on 24 December 2026. The web has it (steps 1 to 4 of the [build order](#build-order)); Android is still to come ([#220](https://github.com/oddrationale/carrel/issues/220)). Each step should be useful on its own, and reading should take no extra step. [Library redesign (#215)](https://github.com/oddrationale/carrel/issues/215)
+This is the design for the web and Android apps, decided on 24 December 2026. The web has it (steps 1 to 4 of the [build order](#build-order)). The library in the Android app has it too, from the release after 0.16.0; its book page and sharing are still to come ([#220](https://github.com/oddrationale/carrel/issues/220)). Each step should be useful on its own, and reading should take no extra step. [Library redesign (#215)](https://github.com/oddrationale/carrel/issues/215)
 
 ## What was hard
 
@@ -51,6 +51,8 @@ Show **What everyone will see** at the point where a change would affect the aud
 3. Make List an organizing view with formats, combined filters, saved private views and series. [List view (#218)](https://github.com/oddrationale/carrel/issues/218)
 4. Add per-file and study-material sharing and the audience preview. Verify access changes with older apps and with an agent. [Per-item sharing (#219)](https://github.com/oddrationale/carrel/issues/219)
 5. Bring the same library, layouts and book page to Android after offline books and after each part has proved itself on the web. [Android redesign (#220)](https://github.com/oddrationale/carrel/issues/220), [Offline books (#20)](https://github.com/oddrationale/carrel/issues/20)
+   - Built: the libraries and their shelves in one tab, covers and list, combined filters, saved views, series, search that stays where one is, and opening where one left off. All of it but the search also works without a connection. How it looks is on [Design decisions](Design-decisions#product-decisions-final).
+   - Next: reading places in the lists, then the book page, sharing single files and study material, and the preview before sharing.
 
 Check that a reader can shelve ten titles without searching again, explain why the same title appears on two shelves, and predict what someone else will see. Compare that prediction with the other reader’s view. Check actions at 390 pixels wide and make sure Continue takes the same number of steps.
 
