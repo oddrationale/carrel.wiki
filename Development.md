@@ -225,9 +225,9 @@ Keep the release key only in the `signing` environment, restricted to the `main`
 4. It waits until no job and no backup runs, and until the newest backup's copy is in the bucket, if you have one. There are no fixed times: a release can go live at any time of the day.
 5. A backup, downloaded. If a job ran meanwhile, it makes another one.
 6. It moves the branch `live` to the release's commit and calls the deploy webhook. The hosting platform follows that branch, where `docker-compose.yml` names exactly this version's image.
-7. The server says it is the new version. A second backup shows that the worker runs, and every row is compared with the first. Books that were added and places that moved on meanwhile are listed, and don't stop it. If a row is gone, or changed that shouldn't have, it stops and names what else ran: look at what that did, then run it again with `--accept=<table>`.
-8. `mise run check:live`.
-9. If the app changed and its fingerprint didn't: the over-the-air update, and a look at whether phones are offered it.
+7. The server says it is the new version. Then steps 7 and 8 run at the same time. A second backup shows that the worker runs, and every row is compared with the first. Books that were added and places that moved on meanwhile are listed, and don't stop it. If a row is gone, or changed that shouldn't have, it stops and names what else ran: look at what that did, then run it again with `--accept=<table>`.
+8. `mise run check:live`. If it fails, it says which checks did and why, and where the screenshots are.
+9. When both passed, and the app changed and its fingerprint didn't: the over-the-air update, and a look at whether phones are offered it.
 
 It stops at the first thing that is wrong, says what to do, and carries on from there when it is run again. What it needs to remember is in `releases/` in the Carrel config folder. Use the same computer and config folder to finish a release or go back. Each run holds `release.lock` there. After an interruption, remove the empty lock directory only once you know the process and any deployment have stopped. If an update may already have been published, check Expo before retrying. Use `--accept=retry_update` only when the update was never received. A failed rehearsal always stops the release.
 
@@ -331,7 +331,7 @@ The CLI signs in once and keeps that session's token in `admin-session.json` in 
 
 ## Looking at a live server in a browser
 
-`mise run check:live` opens a running server in a headless browser, looks at the main pages, and proves that it changed nothing. `mise run release:live` runs it. It takes about a minute.
+`mise run check:live` opens a running server in a headless browser, looks at the main pages, and proves that it changed nothing. `mise run release:live` runs it. It takes about a minute. When it fails, the screenshots and everything it said are kept in `data/live-check-failed/`, a folder for each time. They show the library, so keep them private.
 
 ```sh
 mise run check:live                # book titles are left out of the output
