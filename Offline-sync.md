@@ -1,6 +1,6 @@
 # Offline sync
 
-The design was decided on 24 December 2026. Offline sync is planned for the mobile app. The web app continues to need the server, with local protection for interrupted saves. [Decision and build order (#21)](https://github.com/oddrationale/carrel/issues/21)
+The design was decided on 24 December 2026. Offline sync is for the mobile app, and is being built step by step (see [Build order](#build-order)). The web app continues to need the server, with local protection for interrupted saves. [Decision and build order (#21)](https://github.com/oddrationale/carrel/issues/21)
 
 ## Decision
 
@@ -86,7 +86,7 @@ A phone returning after months refreshes confirmed scopes and checks pending wor
 
 Start downloads and places in private persistent storage. Verify partial downloads and media versions, stage each generation before switching to it, and keep the last valid copy through interruption. Reconcile the index on startup. Bind the reader bundle and alignment to the matching editions. Cancellation persists across restarts. Report a full disk or a failed save.
 
-Move to Expo SQLite for the catalog and durable multi-record writes, with one serialized writer and transactions for the local edit and outbox. Keep binaries outside the database. Verify the migration of existing download and place records. Plan a manually installed Android APK for the native change. Keep web protection small, using local storage for pending places and IndexedDB for recoverable drafts where needed.
+The catalog begins as a file ([step 3](#build-order)). Move to Expo SQLite for it and for durable multi-record writes, with one serialized writer and transactions for the local edit and outbox. Keep binaries outside the database. Verify the migration of existing download and place records. Plan a manually installed Android APK for the native change. Keep web protection small, using local storage for pending places and IndexedDB for recoverable drafts where needed.
 
 Scope files, caches and queues to the verified server and signed-in person. Invalidate callbacks from an old session before showing another account. An outage keeps the local profile usable. Session expiry pauses delivery and confirmed revocation removes readable cached material while protecting unsent work. Before a voluntary sign-out, offer sync, export or explicit discard.
 
@@ -102,7 +102,10 @@ Provide a local export for unsent work before a reset. The planned server export
 
 1. **Done.** Alongside offline books, make ebook and audiobook places survive interruption, restart and reconnection. [Offline books (#20)](https://github.com/oddrationale/carrel/issues/20)
 2. **Done.** Add stable review identities, retry receipts and exact Undo for online study. Prove that existing schedules survive the transition. How it works: [Answers and Undo](Technical-design#answers-and-undo). A device keeps one unconfirmed answer; several waiting answers come with step 5.
-3. Ship the local SQLite catalog and offline title search with a new Android APK. Verify account isolation and recovery before storing authored work.
+3. **Begun.** The library's lists and title search without a connection. The catalog alone doesn't need a database, so this goes over the air first, with the catalog in a file. [The plan](https://github.com/oddrationale/carrel/issues/21#issuecomment-8037965688)
+   - Done: the server gives the whole catalog with a tag, and the app keeps it. No screen shows it yet. How it works: [Books on the phone](Technical-design#clients).
+   - Next: the library's lists on top of it, together with the [Android redesign (#220)](https://github.com/oddrationale/carrel/issues/220), then title search.
+   - Later: SQLite, which needs a new Android APK. It has to be there before step 4, where a change and its place in the queue are saved together.
 4. Deliver one bookmark end to end, including retry, another device, a missing source and recovery. Use that path for notes and highlights. [Annotations (#22)](https://github.com/oddrationale/carrel/issues/22)
 5. Prepare decks offline, predict schedules locally, and reconcile answers and exact Undo on reconnect.
 

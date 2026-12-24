@@ -52,6 +52,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 24 | December 24, 2026 | [Sharing summaries, chapter notes and study guides](#added-at-level-24) |
 | 25 | December 24, 2026 | [What goes with someone's account](#added-at-level-25) |
 | 26 | December 24, 2026 | [Answers to cards with an id, and Undo by name](#added-at-level-26) |
+| 27 | December 24, 2026 | [The whole library at once, and smaller covers](#added-at-level-27) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -62,6 +63,20 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 27
+
+For the copy of the library on a phone. How the app keeps it is on [Technical design → Books on the phone](Technical-design#clients).
+
+| What | Field | What it is |
+|---|---|---|
+| GET `/library/catalog` | `books[]` | Every book the person sees, by title, as `BookSummary` without `progress` |
+| | `books[].authorSort?` | The name the server sorts the book under in the list by author |
+| | `books[].filesTag` | Another one as soon as the person sees other files of the book, or newer ones |
+| | `shelves[]` | Every shelf they see, their own first, as `Shelf` with `bookIds` in the order of the list |
+| GET `/books/:id/cover` | `?size=xs` | 240 px wide, as WebP. An older server answers with the large cover, so ask for it only from this level on |
+
+The catalog is read in one moment, and who sees what comes from the same conditions as every other list. So what isn't in it isn't there for that person. It has an `ETag`; with `If-None-Match` the answer is 304 without content when nothing changed. Reading places aren't in it, so reading leaves the tag as it is. Neither is study material. Browser apps on another origin may read the `ETag`.
 
 ### Added at level 26
 
@@ -610,7 +625,7 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
 - **SSE** (`GET /events`): events `hello` (on connect), `job` (`Job`), `library` (`{ reason, bookId? }`, reasons:
   `imported`, `progress`, `book_updated`, `book_deleted`, `book_trashed`, `book_restored`, `sources`, `needs_look`, `edition_added`, `edition_changed`,
   `edition_removed`, `derived_changed`, `cards_changed`). A `: ping` comment every 25 s.
-- **Covers**: `coverUrl` includes `?v=<updatedAt>` for cache busting; `?size=sm` is ~320 px wide, default ~1200 px.
+- **Covers**: `coverUrl` includes `?v=<updatedAt>` for cache busting; `?size=sm` is ~320 px wide, `?size=xs` 240 px ([level 27](#added-at-level-27)), default ~1200 px.
   Ebook covers replace audiobook art when both exist.
 - **Trash** (data safety): `DELETE /books/:id` moves the book to the trash instead of deleting it at once (same
   request and response, so older apps keep working; their wording just says "delete"). It answers 409
