@@ -42,6 +42,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 14 | December 24, 2026 | [When a reading place was reached, and whose it is](#added-at-level-14) |
 | 15 | December 24, 2026 | [Previews, and removing an edition with a token](#added-at-level-15) |
 | 16 | December 24, 2026 | [The trash and older audio with a token](#added-at-level-16) |
+| 17 | December 24, 2026 | [Which copy is a second copy, and when a file was added](#added-at-level-17) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -52,6 +53,17 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 17
+
+For asking before something is removed ([#216](https://github.com/oddrationale/carrel/issues/216)).
+
+| What | Field | What it is |
+|---|---|---|
+| GET `/needs-a-look` | `editionId?` | On a `duplicate` item whose `action` is `merge`: the second copy that `merge` would delete. Only when the person can open that edition. Without it (an older server), don't guess which copy goes |
+| `Edition` | `addedAt?` | When this edition was added, to tell two copies of a file apart |
+
+- To ask first, the web doesn't send `merge` for such an item. It looks with `POST /preview`, then removes `editionId` with `DELETE /editions/:id` and the mark, so that nothing goes if anything changed since. The item goes with the edition.
 
 ### Added at level 16
 

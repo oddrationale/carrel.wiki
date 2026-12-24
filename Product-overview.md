@@ -124,7 +124,7 @@ Unsupported files are kept with the book and can be downloaded, so nothing is lo
 - **Audiobook folder import.** Point Carrel at an audiobook folder, such as Libation's output. It reads embedded tags and chapters, folder names (including `[ASIN]`), cover art and companion PDFs. A folder of MP3s becomes one audiobook, with tracks in order.
 - **Sources.** Calibre libraries, audiobook folders and other folders are added as sources in settings. Carrel watches them, and new files appear in the library on their own, the way Plex libraries work. This covers new Libation downloads and books saved by other tools.
 - **Upload.** Everyone, whoever runs the server included, chooses files or drops them on Upload books in the web app. A large audiobook may take hours over a slow connection: it goes on after interruptions. The Android app points there; sharing a file to it isn't built yet ([#6](https://github.com/oddrationale/carrel/issues/6)).
-- **Needs a look.** Nothing waits in a queue. A book Carrel is unsure about (a possible duplicate, an unmatched pair, missing metadata) is added anyway and listed under Needs a look on Upload books, with its reason, the evidence and a one-tap fix (Merge, Find details). Nothing is guessed silently.
+- **Needs a look.** Nothing waits in a queue. A book Carrel is unsure about (a possible duplicate, an unmatched pair, missing metadata) is added anyway and listed under Needs a look on Upload books, with its reason, the evidence and a fix (Merge, Find details). On the web, merging two books and removing a second copy ask first and say what is lost. Nothing is guessed silently.
 
 ### Metadata
 
@@ -583,6 +583,7 @@ Carrel works for one person, and for a family on one server. Everything personal
 - Each server also has one shared library. Anyone can share their own books, one at a time or many at once, and stop again. A shared book shows in everyone's library, with who shared it.
 - Today, readers share books and edition files. Highlights, personal notes, flashcards, review history, and reading and listening places always stay private.
 - Anyone can add a file, such as a narration, to a book someone else shared. It is theirs and private until they share it with everyone on that book. The book's owner can hide it from others.
+- On the web, the book page says who sees each file and study item: everyone, only you, or you and one other person.
 - The shared library has shelves of its own. Everyone sees them, and anyone can make one and put shared books on it. Whoever made a shelf, and whoever runs the server, can rename or delete it. Everyone's own shelves stay private, and can hold shared books too.
 - When someone stops sharing a book, or deletes it for good, the others keep what they added, in a book of their own. What a removed person shared stays shared and becomes the server owner's.
 - Sign-in that is easy on mobile and stays signed in; device list with remote sign-out.
