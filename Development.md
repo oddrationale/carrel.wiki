@@ -177,11 +177,12 @@ This builds the shared packages, then runs every package's tests at the same tim
 | **CI** (`ci.yml`) | Every pull request, and every push to `main` | `check` (format, lint, types), `test` (the server's tests in four parts and everything else in a fifth, each on its own runner; `test` passes when all of them did), `image` (builds the server image for amd64 and starts a server and worker from it), `android` (bundles the app's JavaScript) and `fingerprint` (does the app's native part change?) |
 | **Title** (`title.yml`) | Every pull request | Checks that the title can be a line in the release notes |
 | **Updates** (`updates.yml`) | After CI, and every two hours | Merges routine [dependency updates](#dependency-updates) |
-| **Main health** (`main-health.yml`) | After CI and Release PR on `main` | Opens an issue labelled `main: red` when something fails there, and closes it when it passes again |
+| **CI without caches** (`weekly.yml`) | Sundays | All of CI on `main` from scratch, to find what the caches of the other runs would hide |
+| **Main health** (`main-health.yml`) | After CI, CI without caches and Release PR on `main` | Opens an issue labelled `main: red` when something fails there, and closes it when it passes again |
 | **Release PR** (`release-please.yml`) | Every push to `main` | Keeps the pull request with the next release up to date, and starts Release when it is merged |
 | **Release** (`release.yml`) | Called by Release PR | Builds, tries and publishes the release |
 
-**Rules on `main`** (`.github/rulesets/main.json`): a pull request; `check`, `test`, `image`, `android` and `title` green; every comment resolved; squash merges only. They hold for everybody, the owner's account too, because agents use it. `fingerprint` isn't required: it warns when people will need a new APK and blocks an unattended dependency update. Branches needn't be up to date with `main` before they merge: CI runs again on `main` after each merge, and once more on exactly the released commit.
+**Rules on `main`** (`.github/rulesets/main.json`): a pull request; `check`, `test`, `image`, `android` and `title` green; every comment resolved; squash merges only. They hold for everybody, the owner's account too, because agents use it. `fingerprint` isn't required: it warns when people will need a new APK and blocks an unattended dependency update. Branches needn't be up to date with `main` before they merge: CI runs again on `main` after each merge. Only the commit of a release is left out there, because the release looks after it.
 
 To change the rules, change the file and then send it to GitHub: `gh api -X PUT repos/oddrationale/carrel/rulesets/<id> --input .github/rulesets/main.json` (`gh api repos/oddrationale/carrel/rulesets` shows the ids).
 
@@ -199,16 +200,16 @@ In the notes are `feat` (New), `fix` (Fixed), `perf` (Faster), `revert` (Taken b
 
 `mise run release` merges release-please's pull request and waits. GitHub makes a draft release and then:
 
-- runs CI on exactly that commit;
-- builds the server image for amd64 and arm64, pushes it to `ghcr.io/oddrationale/carrel` as `0.5.0`, and starts it on both kinds of processor;
-- builds the Android APK with a temporary key, checks the fingerprint and channel, then signs and verifies it on a clean runner after CI and the image tests pass, without any shared build cache;
+- runs CI on exactly that commit, unless it is certain that CI passed on the same files already: the commit's files are those of the release pull request, byte for byte, that branch was up to date with `main`, and every required check passed there. Any doubt, or an error while asking, means all of CI (`apps/admin/src/release/proven.ts`);
+- builds the server image for amd64 and arm64, each on its own kind of processor, joins them on `ghcr.io/oddrationale/carrel` as `0.5.0`, and starts it on both;
+- builds the Android APK with a temporary key, checks the fingerprint and channel, then signs and verifies it on a clean runner after CI and the image tests pass, without any shared build cache. A failed download is tried again within the build;
 - when everything passed, publishes the release with the APK and `release.json` (the image's digest, the app's fingerprint), and moves the image tags `0.5` and `latest`.
 
 If something fails, the release stays a draft and nobody gets it. Run the failed jobs again, or fix it on `main`; the fix becomes the next version. A version's image is never replaced.
 
 The workflows use GitHub's own short-lived token; there is no personal token to look after. The price is that GitHub waits for somebody to start CI on release-please's pull request, which `mise run release` does with your `gh` login. It verifies the bot branch, the version-only changes and notes, successful checks and Codex review before merging. Codex doesn't look at the bot's pull request by itself, so the command asks it, once for each commit, and waits up to 20 minutes. If it stops because of the review, handle what came back and run the command again. If an open release pull request isn't what it expects, it stops and says what is different. The first release took about 20 minutes from there to publication.
 
-**Release → Run workflow** by hand is a dry run: it builds both, keeps a test APK with a disposable key and publishes nothing. That APK cannot update an installed release.
+**Release → Run workflow** by hand is a dry run: it builds and tries both images, keeps a test APK with a disposable key and publishes nothing. That APK cannot update an installed release.
 
 Keep the release key only in the `signing` environment, restricted to the `main` branch. The four environment secrets are `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. It is the same key as `carrel-release.keystore` in the Carrel config folder, so APKs from GitHub, EAS and your computer install over each other and take the same over-the-air updates. A fork needs its own.
 
