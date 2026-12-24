@@ -188,6 +188,8 @@ To change the rules, change the file and then send it to GitHub: `gh api -X PUT 
 
 **What GitHub can't know** is in `mise run pr:check -- <number>`: whether Codex reviewed this commit and whether the owner recorded a short second review of the risky part of a sensitive change. The list of sensitive paths is in `apps/admin/src/release/pr.ts`. Use the command from a trusted checkout. The GitHub merge button does not check these reviews. For ordinary PRs, Codex is enough. Wait for the review summary for the current commit. Ask with `@codex review` if it is missing after a push. After two hours the command can label it `review: later` and proceed if every other check passes. A sensitive change still needs its focused review.
 
+**Stacked pull requests.** `--merge` works for those too, from the bottom of the stack up. Merging one in a stack also merges every open one below it, so the command only merges a pull request that is for `main` itself. GitHub does the merge in the background: the command waits, and says "Merged" only when GitHub does. When it says that it may be merged all the same, no answer came: look at the pull request before you try again.
+
 The author handles failed checks, conflicts and review feedback, then checks `main` after the merge. In T3 Code the coordinating thread watches and passes problems to the author. If `main: red` opens, the fix or revert can use `--fixes-main`.
 
 ### Versions and notes
@@ -349,7 +351,8 @@ mise run check:live -- --titles    # say which books were opened
 
 What it looks at:
 
-- the library with its covers, a book page, an ebook, a fixed-layout ebook, an audiobook that has to really play, and a narrated book reading along (a kind the library doesn't have is skipped);
+- the library with its covers, a book page, an ebook, a fixed-layout ebook, a PDF, an audiobook that has to really play, and a narrated book reading along (a kind the library doesn't have is skipped);
+- in the PDF: that its first pages are drawn and not all empty, and that Page Down moves on. It tries up to four PDFs, because one that is locked or fits on one screen shows nothing about the reader. When the reader calls a file damaged, another one has to open;
 - study, settings, connections and backups;
 - errors in the console and on the pages;
 - `/healthz`, and that `/mcp` refuses a call without a token.
