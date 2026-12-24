@@ -5,6 +5,18 @@ Changes to the API since the contract in the [First build plan](First-build-plan
 
 All paths are under `/api/v1`.
 
+## Reading the OpenAPI document
+
+Each operation has a stable camelCase `operationId`, a short `summary`, and an `x-carrel` object:
+
+- `effect` is `read`, `add`, `change` or `delete`. Use `delete` when an operation can remove something for good or take it away from others, including by changing visibility.
+- `idempotent` says whether the same request can be repeated after success with the same intended effect. The response can differ. An interrupted upload can keep part of a piece. Check how much has arrived before sending more.
+- `access.who` is `anyone`, `person` or `owner`. The security schemes say which credentials work. For a personal access token, `access.token` is `read` (Read only or Full access), `write` (Full access), or `never`. `access.link` names the signed link’s purpose where a link works. `access.sessionInUrl` marks support for the legacy session query parameter. The same declarations drive the REST access check. Permissions for a particular book or other item still apply.
+- `peopleOnly` is a reason or `false`. People-only operations include giving out access, ending sign-ins and connections, managing source folders and server settings, and downloading backups. A route can require a session today while its action is available to agents through MCP, as with book sharing.
+- The operation’s `responses` list errors a caller can act on, along with the successful responses.
+
+These additions to the document use the existing API level.
+
 ## API levels
 
 The server and the apps compare one whole number, the **API level** (`packages/shared/src/version.ts`). How it works is on
@@ -26,7 +38,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 11 | December 23, 2026 | [Selecting books from search](#added-at-level-11) |
 | 12 | December 23, 2026 | [Shelves of the shared library](#added-at-level-12) |
 
-Raise `API_LEVEL` by one with every change and add a row. Changes are additions. Something is removed or renamed only by
+Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
 
 - `GET /status` has `apiLevel` and `minAppApiLevel`.
@@ -344,10 +356,10 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
 
 - **Files in a storage bucket** come from the same `GET /files/:id`, with the same ranges and ETags; `Last-Modified` is only sent for files on disk. New errors: 502 `storage_error` (the bucket didn't answer) and 503 `storage_unavailable` (the file is in a bucket the server has no settings for).
 
-- **Access tokens** (`Authorization: Bearer crl_…`, never in a URL or cookie) reach `/mcp` and a fixed list of REST
-  endpoints: reading the library, and, with a `write` token, adding and changing cards, shelves, editions, derived
-  content, read-along and transcripts, starting a scan or a backup. Everything else (settings, tokens, sources,
-  backup files, the trash, removing anything) answers 403 `forbidden`. A `read` token gets 403 for every change.
+- **Access tokens** (`Authorization: Bearer crl_…`) reach `/mcp` and the REST operations whose security lists
+  `accessToken`. The operation’s `x-carrel.access` also says whether Full access or the server owner’s role is
+  needed. Sending a valid token to a protected operation that requires a different credential or higher scope
+  answers 403 `forbidden`. OAuth access tokens work on `/mcp`.
 - **What a token adds to a shared book** isn't shown to others without the person: `POST /books` and `POST /books/:id/editions` with an access
   token add the file hidden from others when the book it lands in is the person's own and shared. `POST /editions/:id/segments` with a token
   answers 409 `not_agreed` when others see the audiobook. The apps' own uploads work as before.

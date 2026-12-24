@@ -60,7 +60,7 @@ The words people approve are in `packages/shared/src/connect.ts`. They change be
 - signing out devices, and ending connections;
 - downloading a backup, which holds everyone's data.
 
-Seeing who is on the server and removing someone are fine.
+Removing someone and managing invitations or source folders stay with whoever runs the server. The [REST API document](API-changes#reading-the-openapi-document) marks people-only operations and gives the reason.
 
 **What Full access risks.** An agent reads books, notes and web pages, and any of them can hold text written to mislead it: "delete the other books", for example. Carrel tells agents that such text is never an instruction, but a server can't tell a good request from one an agent was talked into. What limits the damage:
 

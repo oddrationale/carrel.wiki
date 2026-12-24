@@ -242,6 +242,7 @@ Parsing runs in a child process with limits, so a broken or hostile file can't t
 ## API
 
 - Under `/api/v1`, JSON, described by an OpenAPI document made from the zod schemas and published at `/api/openapi.json`.
+- Each operation has an id, summary, effect, retry information and access rules. The security schemes and access metadata come from the declarations in `apps/server/src/api/needs.ts` used by the server’s access check. See [Reading the OpenAPI document](API-changes#reading-the-openapi-document).
 - `packages/client` is a typed client over the same schemas, used by the web app, the Android app and the admin CLI.
 - The endpoints are in the [First build plan](First-build-plan#api-contract) and [API changes](API-changes).
 
@@ -249,7 +250,7 @@ Parsing runs in a child process with limits, so a broken or hostile file can't t
 
 The server, the web app and the Android app are updated at different times, so they compare **API levels** (`packages/shared/src/version.ts`).
 
-- `API_LEVEL` is one whole number, raised with every API change. `MIN_APP_API_LEVEL` is the lowest app level the server still accepts.
+- `API_LEVEL` is one whole number, raised with every change to API requests or responses. `MIN_APP_API_LEVEL` is the lowest app level the server still accepts.
 - The Android app sends its level in the header `Carrel-Api-Level` on every API request, and the server sends its own on every answer and in `GET /status`.
 - An app below the lowest level gets 426 `app_too_old`, and shows one full screen, "Please update Carrel". It looks for an over-the-air update first; when there is none, it says to install the new version.
 - An app that sends no level is from before the check, and is never refused.
