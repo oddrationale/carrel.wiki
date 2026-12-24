@@ -589,7 +589,7 @@ Carrel works for one person, and for a family on one server. Everything personal
 - When someone stops sharing a book, or deletes it for good, the others keep what they added, in a book of their own. What a removed person shared stays shared and becomes the server owner's. A summary or notes they shared stay as others read them, without earlier versions.
 - Sign-in that is easy on mobile and stays signed in; device list with remote sign-out.
 
-The [library redesign](Library-redesign) adds Covers and List for the same books and remembers where the library was left. Its file and study-material sharing is on the web; the Android app gets it with [#220](https://github.com/oddrationale/carrel/issues/220).
+The [library redesign](Library-redesign) adds Covers and List for the same books and remembers where the library was left. Sharing one file, or one summary or notes, works on the web and in the Android app.
 
 ### AI and privacy
 
