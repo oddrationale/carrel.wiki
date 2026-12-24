@@ -37,6 +37,8 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 10 | December 23, 2026 | [Letter offsets for book lists](#added-at-level-10) |
 | 11 | December 23, 2026 | [Selecting books from search](#added-at-level-11) |
 | 12 | December 23, 2026 | [Shelves of the shared library](#added-at-level-12) |
+| 13 | December 23, 2026 | [PDFs open in the reader](#added-at-level-13) |
+| 14 | December 24, 2026 | [When a reading place was reached, and whose it is](#added-at-level-14) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -47,6 +49,31 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 14
+
+A reading place counts from when the person moved there, not from when it arrives
+([#179](https://github.com/oddrationale/carrel/issues/179)).
+
+| What | What changed |
+|---|---|
+| Every answer under `/api/v1` | Also the header `Carrel-Time`: what the server's clock shows, in milliseconds since 1970. Apps use it so that a wrong clock on a device doesn't matter |
+| PUT `/progress/:editionId` | Accepts `userId?`: whose place it is. 409 `other_person` when someone else is signed in by now; the app then drops the place |
+
+- `clientUpdatedAt` is when the person moved, by the server's clock. A retry sends the same time again.
+- The server takes a time in the future as now. A place saved earlier with a time in the future counts, and is returned by
+  `/progress/:editionId`, with the time at which it was saved.
+- Without `userId` everything works as before. An app below level 14 still sends the time of sending, so it can replace a newer place.
+
+### Added at level 13
+
+PDFs open in the reader ([#5](https://github.com/oddrationale/carrel/issues/5)). There is no new endpoint or field. The level tells an
+app that the server's reader can show PDFs; with an older server the app asks for an update and offers the download.
+
+- The ebook that opens for a book can now be a PDF. An EPUB comes first, unless the PDF was picked or read last. An app below level 13
+  doesn't open PDFs and falls back to the book's first EPUB.
+- A place in a PDF is an ordinary `Locator` with `href: "#page=12&y=0.25"` (the page from 1, and how far down it) and `fraction`. Its
+  label is "Page 12".
 
 ### Added at level 12
 
@@ -423,7 +450,8 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
 - **Backups**: `Backup` is `{ id, kind: daily|weekly|manual, status: queued|running|done|failed, createdAt,
   finishedAt?, sizeBytes?, error?, uploaded, uploadError?, downloadUrl? }`. `uploaded` means the off-server copy is
   in the bucket. See [Deploying](Deploying#backups).
-- **Progress PUT** with an older `clientUpdatedAt` than the stored one returns the stored progress unchanged (200).
+- **Progress PUT** with an older `clientUpdatedAt` than the stored one returns the stored progress unchanged (200). What the time means is under
+  [level 14](#added-at-level-14).
 
 ## Narration and read-along
 

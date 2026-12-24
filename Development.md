@@ -301,6 +301,24 @@ mise run emulator:ui -- clear              # clear the focused field
 mise run emulator:ui -- shot screen.png    # save a screenshot
 ```
 
+#### An APK from a branch can run the released app
+
+An APK you built from a branch asks for over-the-air updates like any other. If its native fingerprint is that of the released app, it downloads the released update at its first start and **runs that from the second start on**. Your change is then gone without a word, and you test the released app.
+
+To prevent it, block HTTPS on the emulator before the first start (in bash):
+
+```sh
+mise run emulator:take
+adb root && adb wait-for-device
+for t in iptables ip6tables; do for p in tcp udp; do adb shell $t -I OUTPUT -p $p --dport 443 -j REJECT; done; done
+adb install -r <your>.apk
+adb shell pm clear org.carrel.app   # signs out, and removes an update that was downloaded before
+```
+
+- `mise run dev` still works: it uses plain HTTP on another port. A server with HTTPS doesn't.
+- Take the block away before `mise run emulator:release`, with the same loop and `-D` instead of `-I`. The next checkout gets the same emulator. A restart of the emulator takes it away too, so set it again then.
+- `adb` is in mise's Android SDK: if your shell doesn't find it, put `mise exec --` in front.
+
 The mobile package also has Expo's own scripts: `pnpm --filter @carrel/mobile start` (`expo start`) and `pnpm --filter @carrel/mobile android` (`expo run:android`).
 
 ## Checking a running server
