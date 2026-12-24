@@ -51,7 +51,8 @@ The shared library has shelves of its own ([#162](https://github.com/oddrational
 | Live event | `library` with the reason `shelves_changed`, for shared shelves only |
 
 An app below level 12 doesn't get the shared shelves. It couldn't say that one is everyone's, so someone might delete it thinking that it was
-theirs.
+theirs. One can still open there from a link (`carrel://books?shelf=…`), so PATCH and DELETE of a shared shelf answer 403 to an app below
+level 12 or without a level.
 
 ### Added at level 10
 

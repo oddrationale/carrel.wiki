@@ -229,7 +229,7 @@ This version takes out the built-in librarian and what was left of Carrel's own 
 
 | Migration | An older version on the changed database | To take it back |
 |---|---|---|
-| `0019` (shelves of the shared library) | Works, and doesn't show the shared shelves. A book that someone stops sharing meanwhile is back on them if it is ever shared again | `undo/0019.sql`: makes each shared shelf a private one of whoever made it, or of whoever runs the server |
+| `0019` (shelves of the shared library) | Works, and doesn't show the shared shelves. A book that someone stops sharing and shares again meanwhile is back on them | `undo/0019.sql`: makes each shared shelf a private one of whoever made it, or of whoever runs the server when the maker is gone or removed |
 | `0018` (people and invitations) | Keep it installed to block new sessions for removed people. Keep the old worker stopped | See below before using `undo/0018.sql` |
 | `0017` (signing in by email) | Works. Takes passwords again, also when they were turned off | `undo/0017.sql`: forgets which addresses were confirmed, and that passwords were off |
 | `0016` (one-time codes) | Works, and ignores it | `undo/0016.sql` |

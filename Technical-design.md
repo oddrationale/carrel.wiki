@@ -132,7 +132,7 @@ A shelf with a `user_id` is that person's and private. One without is the shared
 
 - Everyone sees the shared shelves and can put shared books on them or take them off. Renaming and deleting is for whoever made it and whoever runs the server.
 - What shows or counts on a shared shelf is always asked with "the book is shared", whatever `shelf_books` says. So a private book can't be seen or counted there.
-- A book that stops being shared leaves the shared shelves in the same transaction, and isn't back when it is shared again. One in the trash is back when it is restored. Joining a book into another moves it on the shared shelves only when the other one is shared.
+- A book that stops being shared leaves the shared shelves in the same transaction, and isn't back when it is shared again. One in the trash is back when it is restored. Joining a book into another moves it on the shared shelves only when both are shared.
 - Putting a book on a shelf holds the shelf's row, so it can't be deleted in between. Several books are put on together or not at all.
 - A change to a shared shelf sends everyone the live event `library` with the reason `shelves_changed`. A change to a private shelf sends nothing.
 
