@@ -88,7 +88,7 @@ When an agent does the same to several books in one go, each is checked again wh
 
 `delete_for_good` and `set_sharing` also carry `anthropic/requiresUserInteraction`, which makes Claude Code prompt on every call.
 
-**Files that others weren't asked about start hidden.** When a file lands in a book others see and the person hadn't agreed to that for this file, it is hidden until they show it (`hiddenAtFirst` in `services/access.ts`). An agent that was asked to share it sends `share_with_everyone`, which asks first. That is decided when the file is added, with the book held; a queued job carries what they agreed to. Chapter audio can't be hidden by itself, so then it isn't added, and the answer says so. The apps show a hidden file as "You hid this from others" ([#190](https://github.com/oddrationale/carrel/issues/190)).
+**Files that others weren't asked about start hidden.** When a file lands in a book others see and the person hadn't agreed to that for this file, it is hidden until they show it (`hiddenAtFirst` in `services/access.ts`). That is decided when the file is added, with the book held; a queued job carries what they agreed to. Chapter audio can't be hidden by itself, so then it isn't added, and the answer says so. An agent that is to share a file sends `share_with_everyone`, which asks first. The apps show a hidden file as "You hid this from others" ([#190](https://github.com/oddrationale/carrel/issues/190)).
 
 **Names** can come from a file or from someone else, so they are on one line, not too long, and can't end the quotes they are in (`quoted` and `plain` in `mcp/format.ts`). `test/agent-names.test.ts` uses every tool on a library full of nasty names.
 
