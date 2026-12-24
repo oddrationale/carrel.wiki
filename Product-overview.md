@@ -20,7 +20,7 @@ Carrel is free and open source (MIT), for anyone to run on their own server. It 
 
 The first build (December 2026) covers:
 
-- Watched source folders with automatic import of EPUB, PDF (metadata only), M4B, M4A and MP3 audiobooks, linking of an ebook and audiobook into one book, and a Needs a look list.
+- Watched source folders with automatic import of EPUB, PDF, M4B, M4A and MP3 audiobooks, linking of an ebook and audiobook into one book, and a Needs a look list.
 - The library: Continue, Recently added, all books, authors, basic shelves, and search over titles, authors and the full text of ebooks.
 - An EPUB reader and an audiobook player on the web and Android, with separate reading and listening places and the "jump" prompt.
 - Study: hand-made flashcards reviewed with FSRS.

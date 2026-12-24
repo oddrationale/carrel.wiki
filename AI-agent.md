@@ -48,7 +48,7 @@ Client support in December 2026:
 There are two, and the person chooses when they connect an agent or make a token:
 
 - **Read only** looks things up in books, notes, shelves and cards. It changes nothing.
-- **Full access** is for what the person can do in the app: also change, delete and share things, change settings and, for whoever runs the server, remove people and change source folders. In the code and the API its scope is `write`; until version 0.8 it was called "Read and write". The tools for deleting cards and notes, settings, people and source folders are being added in [#164](https://github.com/oddrationale/carrel/issues/164).
+- **Full access** is for what the person can do with their books in the app: also change, delete and share things. In the code and the API its scope is `write`; until version 0.8 it was called "Read and write". Which further tools agents get, and how they build on the API, is being worked out again in [#164](https://github.com/oddrationale/carrel/issues/164). Access and administration stay with people: inviting and removing them, signing out devices, approving or ending connections, and source folders.
 
 The words people approve are in `packages/shared/src/connect.ts`. They change before a tool can do more, never after. What Read only doesn't mention, such as the trash, takes Full access, also only to look at.
 
