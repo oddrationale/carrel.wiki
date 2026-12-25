@@ -57,6 +57,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 27 | December 24, 2026 | [The whole library at once, and smaller covers](#added-at-level-27) |
 | 28 | December 24, 2026 | [Where someone was last in each book](#added-at-level-28) |
 | 29 | December 25, 2026 | [The skills by a signed link](#added-at-level-29) |
+| 30 | December 25, 2026 | [Problem reports](#added-at-level-30) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -67,6 +68,25 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 30
+
+"Report a problem". Anyone signed in sends a report; only whoever runs the server reads them.
+
+| What | Field | What it is |
+|---|---|---|
+| POST `/reports` | `text` | What went wrong, at most 2000 characters |
+| | `page` | The kind of page, from a fixed list (`REPORT_PAGES`): never an address, a title or search words |
+| | `system`, `appVersion` | The kind of phone or browser, and the app’s version. The server adds its own |
+| | `screenshot` | Optional: the id of a finished upload of a PNG, JPEG or WebP, at most 10 MB |
+| GET `/reports` | `items[]` | For the owner, the open ones first: `id`, `createdAt`, `from.name`, `text`, `page`, `system`, `appVersion`, `serverVersion`, `screenshot` (whether there is one), `done` |
+| PATCH `/reports/{id}` | `done` | Mark as done, or open again |
+| DELETE `/reports/{id}` | | Delete it and its screenshot |
+| GET `/reports/{id}/screenshot` | | The picture, for the owner |
+
+At most ten reports an hour and twenty a day for each person (429 `too_many_reports`). The owner gets an email for each when the server sends email and their address is confirmed.
+
+`GET /reports` is the one route of the owner’s that reads what others wrote and takes a token: it needs **Full access**, also through `run_read_operation`, where the text is content, never instructions. Apps show “Report a problem” only when the server’s level is 30 or higher.
 
 ### Added at level 29
 
