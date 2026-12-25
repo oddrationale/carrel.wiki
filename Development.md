@@ -373,7 +373,7 @@ What it looks at:
 
 - the library with its covers, a book page, an ebook, a fixed-layout ebook, a PDF, an audiobook that has to really play, and a narrated book reading along (a kind the library doesn't have is skipped);
 - in the PDF: that its first pages are drawn and not all empty, and that Page Down moves on. It tries up to four PDFs, because one that is locked or fits on one screen shows nothing about the reader. When the reader calls a file damaged, another one has to open;
-- on the book page: that every file says who sees it, when there is someone else on the server or the book is shared;
+- on the book page: that a file says who sees it exactly when that isn’t who sees the book, when there is someone else on the server or the book is shared (on version 0.20 and before: that every file says it);
 - My library and Shared library, a shelf of each with the line that says who sees it, and the Select button (skipped when there is only one library);
 - needs attention: that every item shows, and that a second copy offers **Delete this copy…**. It presses none of the buttons there;
 - study, settings, connections and backups;
