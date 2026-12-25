@@ -22,6 +22,7 @@ Sync data comes from an agent: the **read-along** skill matches a transcript to 
 - A `read_along` item belongs to an audiobook and an ebook, and has versions, like everything made from a book ([Technical design](Technical-design#editions-provenance-and-derived-content)).
 - `PUT /editions/:id/alignment` stores it; `GET /editions/:id/alignment?ebook=` returns the newest version. The shape of a span is on [API changes](API-changes#narration-and-read-along).
 - Spans follow **phrases** (a long sentence is split at its punctuation) or whole **paragraphs**, whichever the source could time.
+- The narrate-book skill matches the service's timed words to the text it sent letter by letter, because services don't return the text as sent (straight apostrophes for curly ones, numbers read out, words cut at dashes). Narrations made with an earlier copy of the script can have highlights far from the voice: running the script again in the same work folder rebuilds the timings from the saved recordings, and `read-along.json` is then added again. The read-along and transcribe-audiobook skills never searched for exact words.
 
 ## Reader
 
