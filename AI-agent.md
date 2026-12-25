@@ -101,10 +101,10 @@ When an agent does the same to several books in one go, each is checked again wh
 |---|---|---|
 | **Looks things up** (any token) | `library_overview` | what the person is reading, what is new; or all authors, shelves or decks |
 | | `search_library` | books and passages; without a query it lists books, with filters |
-| | `get_book` | a book with its editions, places, notes and shelves |
+| | `get_book` | a book with its editions (and who can see each, as far as the person may know), places, notes and shelves |
 | | `read_text` | the numbered chapters, or the text of one: of an EPUB, a PDF or a transcript. It says when a PDF has no text (a scan), and when its "chapters" are only groups of pages |
 | | `get_study_material` | a summary or notes, or a book's flashcards |
-| | `get_download_links` | links to an edition's files, and its work file |
+| | `get_download_links` | links to an edition's files and its work file, and a command that gets the skills' scripts |
 | | `job_status` | how background work is going |
 | **Looks things up** (Full access) | `list_upkeep` | the trash, and what needs a look |
 | **Adds** (Full access) | `add_cards` | flashcards |
@@ -113,7 +113,7 @@ When an agent does the same to several books in one go, each is checked again wh
 | | `create_upload_link` | for files |
 | | `add_book` | a book, or an edition of one that is there |
 | | `add_chapter_audio` | audio, chapter by chapter |
-| | `add_transcript_or_read_along` | either of them |
+| | `add_transcript_or_read_along` | either of them. For a read-along it says how much of the ebook is synced and which chapters have no highlights |
 | **Changes** (Full access) | `update_card`, `update_details` | a card; the details of a book or an edition |
 | | `change_shelf` | renames a shelf, takes books off it |
 | | `move_files` | joins books, or takes an edition out into a book of its own |
@@ -179,7 +179,7 @@ Derived content shows on the book page and is included in the library export. Th
 
 ## Skills
 
-Skills hold the workflows and their rules, and can bundle scripts. They live in the repo's `skills/` folder and reach agents through the [MCP server](#mcp-server); their scripts run where the agent runs, such as the owner's computer for Claude Code or Codex. Each one that spends money starts with an estimate, asks before doing paid work, and records the cost in the provenance of what it adds.
+Skills hold the workflows and their rules, and can bundle scripts. They live in the repo's `skills/` folder and reach agents through the [MCP server](#mcp-server); their scripts run where the agent runs, such as the owner's computer for Claude Code or Codex. Each one that spends money starts with an estimate, asks before doing paid work, and records the cost in the provenance of what it adds. An agent with no token of its own (an OAuth connection) gets the scripts with a command from `get_download_links`. It holds a link to the zip that works for an hour.
 
 - **Narrate a book** (built, `skills/narrate-book`, [#70](https://github.com/oddrationale/carrel/issues/70)): lists the sections and the cost for free, asks which service, model and voice (it suggests OpenRouter or ElevenLabs, and takes any service that works like OpenAI's speech API), can read a sample in several voices, and waits for a yes. Its script records chapter by chapter with the agent's own key under a spending limit, keeps every recording in a work folder, and makes one audio file per chapter plus read-along data from the voice's own word times. Contents pages, copyright pages, tables, footnotes and image descriptions are left out unless asked for, and a chapter number set as a drop cap, which the EPUB has as a table, is read as “Chapter 4”. Where the book's files don't name their parts, so that the contents page or an index sits inside a section, the list shows the parts with paragraph numbers, and the ones to leave out are remembered in the work folder. A list of `written => spoken` lines fixes names, while the highlight still follows the book's text. A recording that looks cut short is made again once, then reported, and so is one whose timed words don't match the text. Chapters can be added while the rest is being made, and redone in another voice.
 - **Transcribe an audiobook** (built, `skills/transcribe-audiobook`, [#29](https://github.com/oddrationale/carrel/issues/29)): estimates the cost for free, asks which service to use (it suggests OpenRouter or ElevenLabs, and takes any service that works like OpenAI's transcription API) and waits for a yes. Its script cuts the audio at pauses into pieces of about 10 minutes, sends them with the agent's own key under a spending limit, and keeps every answer in a work folder, so nothing is paid for twice. The transcript has a time for every word.

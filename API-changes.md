@@ -56,6 +56,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 26 | December 24, 2026 | [Answers to cards with an id, and Undo by name](#added-at-level-26) |
 | 27 | December 24, 2026 | [The whole library at once, and smaller covers](#added-at-level-27) |
 | 28 | December 24, 2026 | [Where someone was last in each book](#added-at-level-28) |
+| 29 | December 25, 2026 | [The skills by a signed link](#added-at-level-29) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
@@ -66,6 +67,10 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app tha
   never refused.
 - The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
   before this works."
+
+### Added at level 29
+
+`GET /skills.zip` also opens with a signed `?k=` link (or the `X-Carrel-Link` header), which `get_download_links` (MCP) gives. No app uses it.
 
 ### Added at level 28
 
@@ -530,7 +535,7 @@ needs it, and that screen fails.
 | GET `/oauth/request?request=` | `{ app?: { name, host, returnHost, local }, scopes, redirectTo? }` | For the approval page: which app is asking to connect and what it can be given (the first scope is suggested). `request` is the value `/oauth/authorize` passed to `/connect`. With `redirectTo`, send the browser there instead. Needs a session, not an access token. |
 | POST `/oauth/request` | `{ redirectTo }` | The answer: `{ request, approve, scope? }`. Send the browser to `redirectTo`. |
 | GET `/access-tokens/activity` | `{ items: TokenActivityItem[] }` | What agents changed, newest first (kept for 90 days): `{ id, tokenName, client?, tool, summary, bookId?, bookTitle?, createdAt }`. |
-| GET `/skills.zip` | file | The skill folders, for agents that load skills from disk. |
+| GET `/skills.zip` | file | The skill folders, for agents that load skills from disk. Also opens with a signed `?k=` link ([level 29](#added-at-level-29)). |
 | POST `/mcp` | MCP | Not under `/api/v1`. The MCP server; needs an access token. See [MCP server](AI-agent#mcp-server). |
 | DELETE `/derived/:id/versions/:version` | `DerivedItemDetail` | Remove one version. 409 `only_version` for the last one. |
 
@@ -594,8 +599,8 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
 - **What a token adds to a shared book** isn't shown to others without the person: `POST /books` and `POST /books/:id/editions` with an access
   token add the file hidden from others when the book it lands in is the person's own and shared. `POST /editions/:id/segments` with a token
   answers 409 `not_agreed` when others see the audiobook. The apps' own uploads work as before.
-- **File links**: `/files/:id`, `/derived/:id/content`, `/editions/:id/work-file`, `POST /uploads` and sending in pieces (`/uploads/…`) also accept `?k=<key>`, a signed link made by
-  an MCP tool. It works for an hour, for that one file (an upload link takes any number of files), and stops when its
+- **File links**: `/files/:id`, `/derived/:id/content`, `/editions/:id/work-file`, `POST /uploads` sending in pieces (`/uploads/…`) and `/skills.zip` also accept `?k=<key>`, a signed link made by
+  an MCP tool. It works for an hour, for that one file (an upload link takes any number of files, and the one for `/skills.zip` is for the skills), and stops when its
   token is revoked.
 
 - **Auth**: `Authorization: Bearer`, the `carrel_session` cookie, a `?k=` link for one file, or, for apps from before level 2,
