@@ -102,7 +102,7 @@ When an agent does the same to several books in one go, each is checked again wh
 | **Looks things up** (any token) | `library_overview` | what the person is reading, what is new; or all authors, shelves or decks |
 | | `search_library` | books and passages; without a query it lists books, with filters |
 | | `get_book` | a book with its editions, places, notes and shelves |
-| | `read_text` | the numbered chapters, or the text of one |
+| | `read_text` | the numbered chapters, or the text of one: of an EPUB, a PDF or a transcript. It says when a PDF has no text (a scan), and when its "chapters" are only groups of pages |
 | | `get_study_material` | a summary or notes, or a book's flashcards |
 | | `get_download_links` | links to an edition's files, and its work file |
 | | `job_status` | how background work is going |

@@ -94,7 +94,7 @@ Postgres and the library files are all the state there is. The schema is in `app
 |---|---|
 | Catalog | `books`, `authors`, `book_authors`, `editions`, `files`, `shelves`, `shelf_books`, `user_books` (which edition opens, per person) |
 | Import | `sources`, `source_files`, `needs_look` |
-| Text | `text_segments`: one row per paragraph of an ebook, or line of a transcript |
+| Text | `text_segments`: one row per paragraph of an ebook (EPUB or PDF), or line of a transcript |
 | Made from books | `derived_items`, `derived_versions` |
 | Reading | `progress`: one row per person and edition |
 | Study | `decks`, `cards`, `card_states` (one row per person and card: their schedule), `card_reviews` |
@@ -214,7 +214,7 @@ The scheduler is FSRS with a target of 90%. Again brings a card back in 10 minut
 
 ### Search
 
-Full-text search runs over `text_segments` (English stemming), and titles and authors match with trigrams, so small typing mistakes are fine. A hit carries its place, so it opens at the paragraph, or at the time in the audio.
+Full-text search runs over `text_segments` (English stemming), and titles and authors match with trigrams, so small typing mistakes are fine. A hit carries its place, so it opens at the paragraph, at the page of a PDF, or at the time in the audio.
 
 ## File storage
 
@@ -245,7 +245,7 @@ The worker that takes files to the bucket holds the book while it marks a file a
 1. Hash the file, and skip it if it is already in the library.
 2. Read its details: Calibre's `metadata.opf`, the EPUB package, audio tags, folder names (including `[ASIN]`).
 3. Probe audio with ffprobe for duration and chapters; join a folder of MP3s into one list of tracks.
-4. Extract an EPUB's text into `text_segments`. PDFs get their details and page count only.
+4. Extract an EPUB's text into `text_segments`. A PDF gets its details and page count here, and its text a little later ([below](#the-text-of-pdfs)).
 5. Copy the files into the library and write `book.json`.
 6. Link: the same title and first author joins an ebook and an audiobook into one book. Anything uncertain is imported unlinked and listed under Needs a look.
 
@@ -254,6 +254,19 @@ Titles match without their subtitles, so the subtitles are compared too: when bo
 People in audiobook tags come as one text ("A B, C D - translator"). It is split at commas, semicolons, slashes, "&" and "and"; "Last, First" is turned round only when it can be one person's name; roles are read, and translators, editors and foreword writers are left out unless there is nobody else. In Audible files the narrator is the composer tag.
 
 Parsing runs in a child process with limits, so a broken or hostile file can't take the worker down.
+
+### The text of PDFs
+
+The worker reads PDFs in the background, one at a time and the newest first (`worker/pdf-reading.ts`): those that were just added, and those that were in the library before Carrel could read them. PDF.js does it in the same child process (`worker/pdf-text.ts`), without drawing anything, running scripts of the file or fetching anything.
+
+- **A page is a document.** `spine_index` is the page from 0, `spine_href` is `#page=12`, and `para` counts from the top of the page. So a passage, a citation or a flashcard's source opens at the page.
+- **Paragraphs** are put together from the lines on the page. Words split at the end of a line are joined. Running headers and page numbers go when the same line is at the edge of three pages or more; the first one stays. A paragraph that goes on over the page stays in two.
+- **Chapters** come from the PDF's contents list: the highest level, and a level deeper while its entries are longer than 30 pages on average. Without a usable list there are groups of 20 pages, "Pages 1–20", and agents are told that these aren't chapters.
+- **How far someone has got** goes by pages, as in the reader, and not by the amount of text.
+- **What is left to do is in the database**: a PDF is done when it has text, or a note of why it has none (the setting `pdfsWithoutText`). The reasons are no text (a scan), a password, too big (over 250 MB, more than a minute to read, or past the other limits of the child process) and damaged. Those aren't read again. To have one read again, take its edition out of that setting. When the bucket or the file can't be reached there is no note, and it is tried again after an hour.
+- **A scan with a few words on it is a scan.** At least a fifth of the pages need 100 letters or more. Making text from pictures is [#38](https://github.com/oddrationale/carrel/issues/38).
+
+Narration and read-along still need an EPUB, so a PDF's work file has no paragraphs.
 
 ## API
 

@@ -273,6 +273,9 @@ app that the server's reader can show PDFs; with an older server the app asks fo
 
 - The ebook that opens for a book can now be a PDF. An EPUB comes first, unless the PDF was picked or read last. An app below level 13
   doesn't open PDFs and falls back to the book's first EPUB.
+- Since 0.19, without a new level, `GET /search` also finds passages in PDFs. `href` is `#page=12`, and `chapterLabel` names the page
+  too: "Coming home · Page 12", or "Page 12" when the PDF has no contents list. Inside one book (`bookId`) they come only with
+  `transcripts=true`: without it, an installed Android app is asking for the EPUB that is open.
 - A place in a PDF is an ordinary `Locator` with `href: "#page=12&y=0.25"` (the page from 1, and how far down it) and `fraction`. Its
   label is "Page 12".
 

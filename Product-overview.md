@@ -298,7 +298,7 @@ One search box covers the whole library: metadata, the full text of every ebook,
 | Source | Examples |
 |---|---|
 | Metadata | Title, author, narrator, series, tags, description, identifiers |
-| Ebook text | Every word of every EPUB and text PDF; scanned PDFs after OCR |
+| Ebook text | Every word of every EPUB and text PDF; scanned PDFs after OCR ([#38](https://github.com/oddrationale/carrel/issues/38), not built) |
 | Audiobook transcripts | Every word spoken, once transcribed |
 | Your content | Highlights, notes, bookmarks with notes, flashcards, saved librarian answers |
 

@@ -226,6 +226,14 @@ This version takes out the built-in librarian and what was left of Carrel's own 
 
 **When the database didn't change** since the older version (the release notes say so), just run that version: `git checkout v0.4.0`, then `docker compose up -d`. From the checkout that went live, `mise run release:live -- --back` returns to the recorded previous commit. It can restore a previous phone update only if it recorded the matching group and fingerprint.
 
+**From 0.19 to 0.18 or older**, the database is the same, but the text of PDFs stays in it. When a book has both an EPUB and a PDF, the search inside the open EPUB in the Android app then also shows passages of the PDF, and tapping one leads nowhere. To take the text of PDFs out, run this once the older version is running:
+
+```sh
+echo "delete from text_segments s using editions e where e.id = s.edition_id and e.format = 'pdf'" | docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1'
+```
+
+It leaves EPUBs, transcripts and all files alone. The newer version reads those PDFs again by itself when it is back.
+
 **When it did change**, look up each migration between the two versions here:
 
 | Migration | An older version on the changed database | To take it back |
