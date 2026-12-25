@@ -8,7 +8,7 @@ In an audit with a made-up library of a few hundred books, readers had to rememb
 
 ## Libraries, shelves and views
 
-**My library** and **Shared library** are places with their own shelves. Every shelf names its library and says who can see it. “Added by me” describes ownership, “Only you” describes visibility, and “Shared by Sam” identifies who shared a book. A private shelf can include a shared book. **All books I can open** is a shortcut across both libraries.
+**My library** and **Shared library** are places with their own shelves. Every shelf names its library and says who can see it. “Added by me” describes ownership, “Only you” describes visibility, and “Shared by Sam” identifies who shared a book. A private shelf can include a shared book. **All books** is a shortcut across both libraries.
 
 **Covers** is the everyday reading view, organized by shelf. Keep Continue within easy reach. Show a visible Select control beside the layout switch, while retaining shortcuts such as touch and hold, Shift for a range and Select all with a count.
 
@@ -22,7 +22,7 @@ In an audit with a made-up library of a few hundred books, readers had to rememb
 
 *Generated idea for List and its filters.*
 
-Search stays within the current shelf or library unless the reader changes the visible scope. Remember the library, shelf, search, filters, sorting, layout and scroll position on each device. **Choose from library** opens the usual library view with the shelf already selected as the destination. Mark books already there, let the reader inspect the selected titles, and save the batch in one action. Return to the shelf or filtered view where the action began. Use **Upload books**, **Add to shelf**, **Take off shelf**, **Stop sharing**, **Move to trash** and **Add a file** consistently.
+Search stays within the current shelf or library unless the reader changes the visible scope. Remember the library, shelf, search, filters, sorting, layout and scroll position on each device. **Add books** opens the usual library view with the shelf already selected as the destination. Mark books already there, let the reader inspect the selected titles, and save the batch in one action. Return to the shelf or filtered view where the action began. Use **Upload books**, **Add to shelf**, **Remove from shelf**, **Stop sharing**, **Move to trash** and **Add file** consistently.
 
 ## The book page
 
@@ -32,17 +32,17 @@ Keep Read and Listen first, with independent places and an explicit Read along a
 
 *Generated idea for the book page. The sharing rules below govern the planned behavior.*
 
-Before joining books or making an edition its own book, show which title will remain and what happens to access and read-along. Make warnings and action buttons fit on a narrow phone. Keep **Needs a look** and **Trash** easy to find.
+Before joining books or making an edition its own book, show which title will remain and what happens to access and read-along. Make warnings and action buttons fit on a narrow phone. Keep **Needs attention** and **Trash** easy to find.
 
 ## Who can see what
 
-The owner can choose separately which ebooks, audiobooks and PDFs on a shared book are visible to everyone. A new file on an already shared book starts private, with **Share it with everyone here** where it is added. Files shared before stay shared. A shared book keeps at least one edition that can be read or played; to hide the last one, the owner stops sharing the book. Read-along and transcripts require access to all their sources.
+The owner can choose separately which ebooks, audiobooks and PDFs on a shared book are visible to everyone. A new file on an already shared book starts private, with **Share with everyone** where it is added. Files shared before stay shared. A shared book keeps at least one edition that can be read or played; to hide the last one, the owner stops sharing the book. Read-along and transcripts require access to all their sources.
 
 Study guides, summaries, workbooks and similar materials can be shared one at a time, whether uploaded, generated or written in Carrel. A shared guide stays one guide and readers who have access see later versions. For example, Jo can share a guide to *Moby-Dick* with Lee. Jo’s personal notes and highlights on the guide stay with Jo.
 
 **Always private.** Highlights, personal notes, flashcards, review history, and reading and listening places stay with the reader. Sharing controls and previews leave these out, and other readers see no indication they exist.
 
-Show **What everyone will see** at the point where a change would affect the audience. List the actual titles and items affected and check the audience again when saving. An agent with Full access must ask first. Shelf membership alone never shares a book.
+Show what **everyone will see** at the point where a change would affect the audience. List the actual titles and items affected and check the audience again when saving. An agent with Full access must ask first. Shelf membership alone never shares a book.
 
 ## Build order
 

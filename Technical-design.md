@@ -247,7 +247,7 @@ The worker that takes files to the bucket holds the book while it marks a file a
 3. Probe audio with ffprobe for duration and chapters; join a folder of MP3s into one list of tracks.
 4. Extract an EPUB's text into `text_segments`. A PDF gets its details and page count here, and its text a little later ([below](#the-text-of-pdfs)).
 5. Copy the files into the library and write `book.json`.
-6. Link: the same title and first author joins an ebook and an audiobook into one book. Anything uncertain is imported unlinked and listed under Needs a look.
+6. Link: the same title and first author joins an ebook and an audiobook into one book. Anything uncertain is imported unlinked and listed under Needs attention.
 
 Titles match without their subtitles, so the subtitles are compared too: when both books have one and they differ (volumes, regional editions), they stay separate books. Carrel asks only when the new file could be the book's other format (an ebook for an audiobook, or the reverse), and never when the titles differ only in a number.
 

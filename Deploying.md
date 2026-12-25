@@ -178,7 +178,7 @@ Or copy books into the sources folder on the server, for example:
 rsync -av ~/Books/ your-server:/srv/carrel/sources/my-books/
 ```
 
-Carrel notices new files and imports them on its own; a scan every night at 05:00 catches anything the watcher missed, and Settings → Upload books → **Scan now** scans at once. On a network drive, or wherever new files aren't noticed, set `WATCH_POLLING=true`; or, when that is too much work for a slow drive, scan more often, for example every half hour with `SCAN_CRON=*/30 * * * *`. Originals are never changed: Carrel copies each book into its library volume. Ebooks (EPUB, plus PDF metadata), M4B/M4A/MP3 audiobooks and folders of MP3s are imported; Calibre folders (`metadata.opf`) and Libation folders (`[ASIN]` in the name) are understood. A Calibre `cover.jpg` is used when an ebook has no cover of its own, and adding one later gives the book its cover at the next scan. PDFs that are encrypted or have odd details are still imported, with whatever could be read. An ebook and an audiobook of the same book become one book; volumes and editions with different subtitles stay separate books. Anything Carrel is unsure about shows under **Needs a look**.
+Carrel notices new files and imports them on its own; a scan every night at 05:00 catches anything the watcher missed, and Settings → Upload books → **Scan now** scans at once. On a network drive, or wherever new files aren't noticed, set `WATCH_POLLING=true`; or, when that is too much work for a slow drive, scan more often, for example every half hour with `SCAN_CRON=*/30 * * * *`. Originals are never changed: Carrel copies each book into its library volume. Ebooks (EPUB, plus PDF metadata), M4B/M4A/MP3 audiobooks and folders of MP3s are imported; Calibre folders (`metadata.opf`) and Libation folders (`[ASIN]` in the name) are understood. A Calibre `cover.jpg` is used when an ebook has no cover of its own, and adding one later gives the book its cover at the next scan. PDFs that are encrypted or have odd details are still imported, with whatever could be read. An ebook and an audiobook of the same book become one book; volumes and editions with different subtitles stay separate books. Anything Carrel is unsure about shows under **Needs attention**.
 
 To try Carrel with a small public-domain library (Standard Ebooks EPUBs and AI-narrated audiobooks from Project Gutenberg's open audiobook collection):
 
@@ -310,7 +310,7 @@ A bucket lifecycle rule that keeps object versions for a while protects the copi
 
 ### Recovering from a mistaken deletion
 
-If someone was removed in the last 30 days, use **People → Bring back**. If cleanup has begun, stop **both the server and the worker** and preserve a copy of the current database and files. Reversing a migration cannot bring back deleted files.
+If someone was removed in the last 30 days, use **People → Restore**. If cleanup has begun, stop **both the server and the worker** and preserve a copy of the current database and files. Reversing a migration cannot bring back deleted files.
 
 1. Choose a database backup from before cleanup began, ideally before removal. Find matching copies of the library volume and any bucket objects, including older versions of objects that have been deleted. A database dump alone cannot recover book files.
 2. Use the restore procedure below in an isolated copy. Use a separate database, library volume and private bucket with the same object keys. Never connect a restored worker to the live bucket. Keep email, source folders and outside access disconnected. **Leave the worker stopped.** Start only the server for migrations and inspection.
@@ -322,7 +322,7 @@ If someone was removed in the last 30 days, use **People → Bring back**. If cl
      AND removed_at IS NOT NULL AND deleting_at IS NULL;
    ```
 
-   Start only the server again and use **Bring back**. This emergency step resets the start of the pause for trash. Inspect the trash before restarting the worker. If deletion had begun in that backup, choose an earlier one.
+   Start only the server again and use **Restore**. This emergency step resets the start of the pause for trash. Inspect the trash before restarting the worker. If deletion had begun in that backup, choose an earlier one.
 4. Check books, downloads, notes and places before deciding what to recover. A full restore replaces everyone's later changes. Review all accounts, sessions, invitations, connections and pending deletions before allowing access or restarting the worker. A backup may restore access that was later revoked.
 
 ### Restoring

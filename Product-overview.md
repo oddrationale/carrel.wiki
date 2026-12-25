@@ -20,7 +20,7 @@ Carrel is free and open source (MIT), for anyone to run on their own server. It 
 
 The first build (December 2026) covers:
 
-- Watched source folders with automatic import of EPUB, PDF, M4B, M4A and MP3 audiobooks, linking of an ebook and audiobook into one book, and a Needs a look list.
+- Watched source folders with automatic import of EPUB, PDF, M4B, M4A and MP3 audiobooks, linking of an ebook and audiobook into one book, and a Needs attention list.
 - The library: Continue, Recently added, all books, authors, basic shelves, and search over titles, authors and the full text of ebooks.
 - An EPUB reader and an audiobook player on the web and Android, with separate reading and listening places and the "jump" prompt.
 - Study: hand-made flashcards reviewed with FSRS.
@@ -124,7 +124,7 @@ Unsupported files are kept with the book and can be downloaded, so nothing is lo
 - **Audiobook folder import.** Point Carrel at an audiobook folder, such as Libation's output. It reads embedded tags and chapters, folder names (including `[ASIN]`), cover art and companion PDFs. A folder of MP3s becomes one audiobook, with tracks in order.
 - **Sources.** Calibre libraries, audiobook folders and other folders are added as sources in settings. Carrel watches them, and new files appear in the library on their own, the way Plex libraries work. This covers new Libation downloads and books saved by other tools.
 - **Upload.** Everyone, whoever runs the server included, chooses files or drops them on Upload books in the web app. A large audiobook may take hours over a slow connection: it goes on after interruptions. The Android app points there; sharing a file to it isn't built yet ([#6](https://github.com/oddrationale/carrel/issues/6)).
-- **Needs a look.** Nothing waits in a queue. A book Carrel is unsure about (a possible duplicate, an unmatched pair, missing metadata) is added anyway and listed under Needs a look on Upload books, with its reason, the evidence and a fix (Merge, Find details). On the web, merging two books and removing a second copy ask first and say what is lost. Nothing is guessed silently.
+- **Needs attention.** Nothing waits in a queue. A book Carrel is unsure about (a possible duplicate, an unmatched pair, missing metadata) is added anyway and listed under Needs attention on Upload books, with its reason, the evidence and a fix (Merge, Find details). On the web, merging two books and removing a second copy ask first and say what is lost. Nothing is guessed silently.
 
 ### Metadata
 
@@ -142,7 +142,7 @@ Unsupported files are kept with the book and can be downloaded, so nothing is lo
 - Saved filters become smart shelves.
 - Grid (covers) and list (details) layouts.
 - A Continue reading/listening row at the top of the home screen.
-- On a server with more than one person, **My library** (books one added) and the **Shared library** are separate places, each with its own shelves, and **All books I can open** covers both. A shelf's page says which library it is in and who sees it.
+- On a server with more than one person, **My library** (books one added) and the **Shared library** are separate places, each with its own shelves, and **All books** covers both. A shelf's page says which library it is in and who sees it.
 
 ### Selecting books
 
@@ -169,7 +169,7 @@ When Carrel finds an ebook and an audiobook of the same title, it joins them int
 ### Confidence and review
 
 - Strong matches (identifier or exact title and author) are linked automatically, and can be undone.
-- Weaker matches stay unlinked and are listed under Needs a look with the evidence shown.
+- Weaker matches stay unlinked and are listed under Needs attention with the evidence shown.
 - Linking and unlinking by hand is always possible, from either side.
 
 ### When editions don't line up
@@ -180,7 +180,7 @@ When Carrel finds an ebook and an audiobook of the same title, it joins them int
 ### What a linked book gets
 
 - One entry in the library, with both covers available and a badge showing it has text and audio.
-- **Two places, one book.** The ebook and the audiobook each keep their own place, so Read always opens the ebook where you stopped reading, never where the audio is. Switching is explicit: read-along, or switching at a sentence, starts the other medium at the matching point. When the other format is further along, a dismissible one-tap prompt offers to jump there (in the player: "You read further in the ebook · Jump there"; in the reader: "You listened further · Jump to …"); it never jumps on its own. Before sync data exists, that point maps by chapter; with sync data, it maps to the sentence.
+- **Two places, one book.** The ebook and the audiobook each keep their own place, so Read always opens the ebook where you stopped reading, never where the audio is. Switching is explicit: read-along, or switching at a sentence, starts the other medium at the matching point. When the other format is further along, a dismissible one-tap prompt offers to jump there (in the player: "You’re further in the ebook · Go there"; in the reader: "You’re further in the audiobook · Go to …"); it never jumps on its own. Before sync data exists, that point maps by chapter; with sync data, it maps to the sentence.
 - Annotations made while listening show up in the text, and vice versa.
 - The librarian and search treat the text and the transcript as one book.
 
@@ -485,16 +485,16 @@ The Android screens follow the clickable prototype that went through seven round
 
 - **Navigation.** Three tabs: Library, Study and Settings. When AI is on, the librarian opens from a sparkle button at the end of the Library and Study top bars, and from an extended "Ask Carrel" button on a book's page that shrinks to an icon on scroll and hides while a snackbar shows. Settings has no librarian button, and the librarian is never a tab.
 - **Mini player.** Shows on the three tabs, in a deck and in Upload books. It also shows on the book page. It is hidden on the reader, the full player, review and the librarian.
-- **Library.** A large "Library" title, a search field that stays pinned while a query is active, and chips for All books, On this phone, Shelves and Authors. All books is a gallery or a list, sorted by title, author, recently added or recently opened, with a letter strip to jump through it. Shelves below: Continue (with progress bars and a downloaded mark) and Recently added ("All 412 ›"). Search results are described under Search.
-- **Book page.** Cover, title, author and year, what's available (Ebook, Audiobook, Read-along ready) and where it lives ("On this phone · 412 MB" or "Streams from your server"). Two buttons: Read (filled) and Listen, which becomes Pause while playing. Read always opens the ebook at its own place; read-along starts only when asked for. Listen starts the audiobook and opens the player. Under the buttons: a row for the ebook and one for the audiobook, each with its progress; with more than one file, the row chooses which one opens. Then Study, with everything made from the book: condensed versions, podcasts, summaries, Flashcards (with the number due) and Notes and highlights.
+- **Library.** A large "Library" title, a search field that stays pinned while a query is active, and chips for Downloads, Shelves, Series and Authors. All books is a gallery or a list, sorted by title, author, recently added or recently opened, with a letter strip to jump through it. Shelves below: Continue (with progress bars and a downloaded mark) and Recently added ("All 412 ›"). Search results are described under Search.
+- **Book page.** Cover, title, author and year, what's available (Ebook, Audiobook, Read-along ready) and whether it is downloaded ("Downloaded · 412 MB"). Two buttons: Read (filled) and Listen, which becomes Pause while playing. Read always opens the ebook at its own place; read-along starts only when asked for. Listen starts the audiobook and opens the player. Under the buttons: a row for the ebook and one for the audiobook, each with its progress; with more than one file, the row chooses which one opens. Then Study, with everything made from the book: condensed versions, podcasts, summaries, Flashcards (with the number due) and Notes and highlights.
 - **Book actions (⋯).** Download or remove from this phone, put on shelves, move into another book (a workbook, or another format of the same book), edit details, convert, delete, and, when AI is on, "Make a new audiobook" ("About $58. You approve the cost first."). While a job runs, its card takes that place. "Sync text and audio" is hidden while the two are already in sync.
 - **Cost approval.** A sheet with the estimate ("About $58"), the voice and provider, and one button that names the ceiling: "Approve up to $64" (the estimate plus 10%, rounded up). If the job would cost more, Carrel stops and asks again. Over the monthly limit, the sheet says so, shows what's left and warns "Approving lets this one job spend up to $64".
 - **Running job.** A tonal card on the book page with progress and "$4.20 so far · up to $64 · about 3 hours left", and a Stop text button. Stop confirms first: "Keep going" is the main button, Stop is outlined in red, and the text says what was already charged.
-- **Reader.** Literata 18/28, with indented paragraphs rather than spaced ones. Top bar: back, the title button ("Moby-Dick / Chapter 1 · Loomings ⌄") that opens the chapter list, headphones for read-along, text settings (Aa) and search. Footer: "3% of book · About 6 min left in chapter". The book opens at the last sentence read, marked in the margin until you scroll. Text settings switch between scrolling and pages. In a synced book, selecting text offers "Listen from here". If you listened further, a dismissible prompt offers "You listened further · Jump to …". Read-along tints the spoken phrase and adds a margin rule; search hits are filled and underlined. Citations open with the quoted phrases underlined and leave your reading place alone. The read-along bar has back 30 s, play/pause, its status and time left, speed and close; tapping it opens the player.
-- **Player.** Large cover, chapter title, "Chapter 1 of 135", a seek bar with recording-time labels, previous and next chapter, back and forward 30 s, and Speed, Sleep, Chapters and Read along. The chapter list shows the time left in the book. If you read further in the ebook, a dismissible prompt offers "You read further in the ebook · Jump there".
+- **Reader.** Literata 18/28, with indented paragraphs rather than spaced ones. Top bar: back, the title button ("Moby-Dick / Chapter 1 · Loomings ⌄") that opens the chapter list, headphones for read-along, text settings (Aa) and search. Footer: "3% of book · About 6 min left in chapter". The book opens at the last sentence read, marked in the margin until you scroll. Text settings switch between scrolling and pages. In a synced book, selecting text offers "Listen from here". If you listened further, a dismissible prompt offers "You’re further in the audiobook · Go to …". Read-along tints the spoken phrase and adds a margin rule; search hits are filled and underlined. Citations open with the quoted phrases underlined and leave your reading place alone. The read-along bar has back 30 s, play/pause, its status and time left, speed and close; tapping it opens the player.
+- **Player.** Large cover, chapter title, "Chapter 1 of 135", a seek bar with recording-time labels, previous and next chapter, back and forward 30 s, and Speed, Sleep, Chapters and Read along. The chapter list shows the time left in the book. If you read further in the ebook, a dismissible prompt offers "You’re further in the ebook · Go there".
 - **Review.** Close, "Review · 1 of 8", Undo (after a grade) and an edit pencil; a thin progress bar; the card fills the screen, with its source pinned at the bottom. "Show answer", then Again, Hard, Good and Easy, each with its interval. No streaks and no overflow menu: the pencil opens the card editor, which has Suspend and Delete.
-- **Settings.** Home server (with a connected dot); Library (Upload books, with a "2 need a look" badge, and Downloads); Study (New cards a day, Export to Anki); Librarian (the AI features switch, Librarian's name, and Providers and spending, "$3.10 of your $10 monthly limit"); App (Appearance: System, Light or Dark); then the version and license line. The AI caption reads "You approve audiobook costs first. Chats and AI-made cards use your monthly budget."
-- **Upload books.** Doing it in a browser comes first; then "Needs a look", each book with its reason and a one-tap fix (Merge, Find details); then, for whoever runs the server, Folders on your server (watched folders, Add a folder in the web app, Scan now); then Added this week.
+- **Settings.** Server (with a connected dot); Library (Upload books, with a "2 need attention" badge, and Downloads); Study (New cards per day, Export to Anki); Librarian (the AI features switch, Librarian's name, and Providers and spending, "$3.10 of your $10 monthly limit"); App (Appearance: System, Light or Dark); then the version and license line. The AI caption reads "You approve audiobook costs first. Chats and AI-made cards use your monthly budget."
+- **Upload books.** Doing it in a browser comes first; then "Needs attention", each book with its reason and a one-tap fix (Merge, Find details); then, for the admin, Watched folders (Add folder in the web app, Scan now); then Added this week.
 - **Snackbars.** Material 3 inverse surface. One with an action, such as Undo, stays 10 seconds and pauses while focused; others go after 4 seconds. They never appear over a sheet.
 
 ### Downloads on mobile
@@ -544,7 +544,7 @@ What Claude can do through it:
 | Read your annotations | "What did I highlight in Getting Things Done?" |
 | See your reading state | "What am I reading right now, and how far along am I?" |
 | Add things, with permission | "Make flashcards from my notes on chapter 3 and add them to the deck." "Add a note to this passage." "Put these five books on a 'Stoicism' shelf." |
-| Remove and share, after asking | "Delete the second copy of Dracula." "Share these three books with everyone here." |
+| Remove and share, after asking | "Delete the second copy of Dracula." "Share these three books with everyone." |
 
 Since December 2026 the endpoint is also how agents do AI work for the library: an outside agent such as Claude Code or Codex gets Carrel's skills (flashcards, summaries and chapter notes, later transcription, read-along sync and narration) and long-running tasks through it, and adds what it makes back to the library. See [AI agent → MCP server](AI-agent#mcp-server).
 
