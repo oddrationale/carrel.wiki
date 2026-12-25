@@ -118,6 +118,7 @@ The scripts use Docker when it works without sudo and Podman otherwise; set `CON
 | `dev:web` | Run the web app's Vite dev server (proxies the API to :3000; start `mise run dev` too) |
 | `db`, `db:down`, `db:reset`, `db:psql` | Manage the dev Postgres container (see above) |
 | `check` | Format check, lint and type-check the whole repo in one pass (`vp check`); `--fix` to fix |
+| `lines` | Count the lines of code and of tests in tracked source files, without vendored and generated ones |
 | `fmt` | Format the whole repo in place (`vp fmt`); `--check` to only report |
 | `lint` | Lint the whole repo (`vp lint`); `--fix` to apply fixes |
 | `typecheck` | Build the shared packages, then run `tsc` in every package and app |
