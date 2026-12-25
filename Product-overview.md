@@ -25,6 +25,7 @@ The first build (December 2026) covers:
 - An EPUB reader and an audiobook player on the web and Android, with separate reading and listening places and the "jump" prompt.
 - Study: hand-made flashcards reviewed with FSRS.
 - Read-along on the web and Android, for audiobooks that have sync data.
+- Bookmarks with optional names in the ebook and PDF readers on the web. The Android app and the players don't have them yet.
 - Several ebooks and audiobooks per book, chapter audio, summaries and notes with versions, a trash and scheduled backups.
 - An MCP server for outside agents such as Claude, ChatGPT, Claude Code and Codex, which sign in from its address (or use an access token), a list of what agents changed, and skills for flashcards, chapter notes, narration, transcription and read-along sync.
 
