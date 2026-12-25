@@ -154,11 +154,11 @@ Carrel sends at most 90 emails in 24 hours, which fits the free plans that allow
 
 ### Turning passwords off
 
-Once you have signed in by email, **Settings → Devices and password** has **Turn passwords off**. Everyone then signs in with a code by email, and passwords are refused everywhere. If anyone has no confirmed address, Carrel first says who: they stay signed in where they are, but can't sign in again until you make them a link. Devices that are signed in stay signed in. An Android app that hasn't been updated yet only knows passwords: if it has to sign in, close it and open it again until it offers a code by email.
+Once you have signed in by email, **Settings → Devices and password** has **Turn off passwords**. Everyone then signs in with a code by email, and passwords are refused everywhere. If anyone has no confirmed address, Carrel first says who: they stay signed in where they are, but can't sign in again until you make them a link. Devices that are signed in stay signed in. An Android app that hasn't been updated yet only knows passwords: if it has to sign in, close it and open it again until it offers a code by email.
 
 If email stops working:
 
-- On a device that is still signed in, press **Turn them on** in the same place.
+- On a device that is still signed in, press **Turn on** in the same place.
 - On the server, `docker compose exec server node apps/server/dist/index.js passwords-on` turns passwords on again, the same ones as before.
 - `sign-in-link` signs you in either way (see [If you can't sign in](#if-you-cant-sign-in)).
 
