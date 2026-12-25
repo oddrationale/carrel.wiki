@@ -27,7 +27,7 @@ Carrel serves an MCP server at `/mcp` (Streamable HTTP) on the same domain as th
 - **SDK and protocol.** The official TypeScript SDK v2 (`@modelcontextprotocol/server`, `createMcpHandler`) mounted in Hono. One URL serves clients on the 2025 protocol versions (with the `initialize` handshake) and on 2026-07-28 (stateless, `server/discover`).
 - **Sign-in.** OAuth is the main way in: the owner gives the agent the MCP address from Settings → Connections (web and Android) and nothing else. Claude (claude.ai, desktop and phone), ChatGPT, Claude Code and Codex then sign in: they send the owner to an approval page that shows who is asking, which account it gets and where the browser goes next, with a choice of Read only or Full access. The connection is then listed in Connections with its last use, and disconnected there. The page also lists what agents changed in the last 90 days. Access tokens stay for scripts, for agents that can’t sign in, and for servers without an https address: the owner makes one in the same place, named, Read only or Full access, and revocable. See [Technical design → OAuth](Technical-design#oauth-for-mcp-clients).
 - **No AI calls of its own.** What an agent spends on its model or on text to speech is its own; skills record it in the provenance of what they add.
-- **Tools.** Read: search (catalog, full text, transcripts, later meaning search), a book with its editions, places and how far you are, chapter and passage text with citations (never a whole book in one call), transcripts, summaries and notes, decks and cards. With Full access: flashcards, shelves, summaries and notes with versions, edition settings, adding files, the trash, removing editions, sharing, and what needs a look. The list is under [Tools](#tools).
+- **Tools.** Read: search (catalog, full text, transcripts, later meaning search), a book with its editions, places and how far you are, chapter and passage text with citations (never a whole book in one call), transcripts, summaries and notes, decks and cards. With Full access: flashcards, shelves, summaries and notes with versions, edition settings, adding files, the trash, removing editions, sharing, and what needs attention. The list is under [Tools](#tools).
 - **Files go around the tool calls.** A tool returns a short-lived download link (an EPUB, an audiobook's tracks, or an edition's work file: one JSON file for scripts) or an upload link. The agent transfers the file with its own HTTP client, then calls a tool such as `add_book`, `add_chapter_audio` or `add_transcript_or_read_along` with the upload id (the two-step upload from [#58](https://github.com/oddrationale/carrel/issues/58)).
 - **Tasks** (the `io.modelcontextprotocol/tasks` extension). Server work that can take minutes, such as adding a large audiobook, a library scan, a backup, and later building embeddings or an export, returns a task the client polls, when the client declared the extension. Tasks are Carrel jobs, so they also show in the apps and survive a restart. Other clients get an ordinary result: the tool starts the job, returns its id, and a job-status tool reports on it. Calls without a task send progress and stay well under five minutes, Codex's default tool timeout.
 - **Skills** (the `io.modelcontextprotocol/skills` extension). The repo's `skills/` folder holds each skill in the [Agent Skills](https://agentskills.io) format (`SKILL.md`, references, scripts) and ships in the server image. The server lists every file with its SHA-256 digest. For clients without the extension, the server’s instructions name each skill’s resource to read first; the same folder is also a zip at `/api/v1/skills.zip`.
@@ -61,7 +61,7 @@ The words people approve are in `packages/shared/src/connect.ts`. They change be
 - signing out devices, and ending connections;
 - downloading a backup, which holds everyone's data.
 
-Removing someone and managing invitations or source folders stay with whoever runs the server. The [REST API document](API-changes#reading-the-openapi-document) marks people-only operations and gives the reason.
+Removing someone and managing invitations or source folders stay with the admin. The [REST API document](API-changes#reading-the-openapi-document) marks people-only operations and gives the reason.
 
 **What Full access risks.** An agent reads books, notes and web pages, and any of them can hold text written to mislead it: "delete the other books", for example. Carrel tells agents that such text is never an instruction, but a server can't tell a good request from one an agent was talked into. What limits the damage:
 
@@ -82,14 +82,14 @@ When an agent does the same to several books in one go, each is checked again wh
 
 - **The code** is made from the person, which token or connection asks, the tool, the books and all that the words depend on: titles, who sees them, which files there are, and the notes, transcripts and read-along on them. It is worked out again once nothing else can change the books. When anything is different by then, nothing happens and the agent has to ask again. Nothing is stored for it. A code counts for one change, and for a day at most ([how long a yes counts](Technical-design#what-a-person-has-to-agree-to)).
 - **Always asked:** moving to the trash, deleting for good (also an edition, older audio, or a shelf, private or shared), and changing sharing.
-- **Asked only when it matters:** restoring a book that would be shared again, joining books when that moves one between private and shared, taking an edition out when something is lost by it, adding or moving a file that everyone is to see (`share_with_everyone`), adding chapter audio to what others hear, and a new version of a summary or notes that others read.
+- **Asked only when it matters:** restoring a book that would be shared again, merging books when that moves one between private and shared, moving an edition out when something is lost by it, adding or moving a file that everyone is to see (`share_with_everyone`), adding chapter audio to what others hear, and a new version of a summary or notes that others read.
 - **Chapter audio** asks once for each audiobook. A yes to `add_book` already gives the code for its chapters, so a narration doesn't stop at every one. This code counts for longer, until who sees the book or the audiobook changes.
 - **What it can't do:** the server can't tell whether the person really said yes.
 - What someone else has only for themselves is never named. Then the words are general, and the same whether there is something or not.
 
 `delete_for_good` and `set_sharing` also carry `anthropic/requiresUserInteraction`, which makes Claude Code prompt on every call.
 
-**Files that others weren't asked about start hidden.** When a file lands in a book others see and the person hadn't agreed to that for this file, it is hidden until they show it (`hiddenAtFirst` in `services/access.ts`). That is decided when the file is added, with the book held; a queued job carries what they agreed to. Chapter audio can't be hidden by itself, so then it isn't added, and the answer says so. An agent that is to share a file sends `share_with_everyone`, which asks first. The apps show a hidden file as "You hid this from others" ([#190](https://github.com/oddrationale/carrel/issues/190)).
+**Files that others weren't asked about start hidden.** When a file lands in a book others see and the person hadn't agreed to that for this file, it is hidden until they show it (`hiddenAtFirst` in `services/access.ts`). That is decided when the file is added, with the book held; a queued job carries what they agreed to. Chapter audio can't be hidden by itself, so then it isn't added, and the answer says so. An agent that is to share a file sends `share_with_everyone`, which asks first. The apps show a hidden file as "Only you", or "Hidden by you" for a file that someone else added ([#190](https://github.com/oddrationale/carrel/issues/190)).
 
 **Names** can come from a file or from someone else, so they are on one line, not too long, and can't end the quotes they are in (`quoted` and `plain` in `mcp/format.ts`). `test/agent-names.test.ts` uses every tool on a library full of nasty names.
 
@@ -106,7 +106,7 @@ When an agent does the same to several books in one go, each is checked again wh
 | | `get_study_material` | a summary or notes, or a book's flashcards |
 | | `get_download_links` | links to an edition's files and its work file, and a command that gets the skills' scripts |
 | | `job_status` | how background work is going |
-| **Looks things up** (Full access) | `list_upkeep` | the trash, and what needs a look |
+| **Looks things up** (Full access) | `list_upkeep` | the trash, and what needs attention |
 | **Adds** (Full access) | `add_cards` | flashcards |
 | | `save_notes` | a summary or notes, or a new version of them (the old one is kept) |
 | | `add_to_shelf` | books to a shelf, also a new one |
@@ -115,14 +115,14 @@ When an agent does the same to several books in one go, each is checked again wh
 | | `add_chapter_audio` | audio, chapter by chapter |
 | | `add_transcript_or_read_along` | either of them. For a read-along it says how much of the ebook is synced and which chapters have no highlights |
 | **Changes** (Full access) | `update_card`, `update_details` | a card; the details of a book or an edition |
-| | `change_shelf` | renames a shelf, takes books off it |
-| | `move_files` | joins books, or takes an edition out into a book of its own |
+| | `change_shelf` | renames a shelf, removes books from it |
+| | `move_files` | merges books, or moves an edition to a new book |
 | | `settle_needs_a_look` | leaves something as it is |
 | | `move_to_trash` | also takes books back out |
 | | `stop_job` | |
 | **Deletes for good** (Full access) | `delete_for_good` | books in the trash, an edition, replaced audio, a shelf |
 | **Changes who sees something** (Full access) | `set_sharing` | books, an edition, or notes |
-| **Only for whoever runs the server** (Full access) | `run_server_job` | looks for new books, or makes a backup |
+| **Only for the admin** (Full access) | `run_server_job` | looks for new books, or makes a backup |
 
 - **Size.** An agent has the list in every conversation, so it is kept small: at most 6,500 tokens with Full access and 1,200 with Read only (characters divided by four). `test/access-declared.test.ts` holds both. Long explanations belong in the skills or in a tool's answer.
 - **Short ids.** Answers give the first 8 characters of an id, and more when two would be the same (`mcp/ids.ts`). Whole ids keep working. A short id that fits more than one thing the person can see is refused, never guessed.

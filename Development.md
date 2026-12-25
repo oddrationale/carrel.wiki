@@ -374,7 +374,7 @@ What it looks at:
 - in the PDF: that its first pages are drawn and not all empty, and that Page Down moves on. It tries up to four PDFs, because one that is locked or fits on one screen shows nothing about the reader. When the reader calls a file damaged, another one has to open;
 - on the book page: that every file says who sees it, when there is someone else on the server or the book is shared;
 - My library and Shared library, a shelf of each with the line that says who sees it, and the Select button (skipped when there is only one library);
-- what needs a look: that every item shows, and that a second copy offers **Remove this copy…**. It presses none of the buttons there;
+- needs attention: that every item shows, and that a second copy offers **Delete this copy…**. It presses none of the buttons there;
 - study, settings, connections and backups;
 - errors in the console and on the pages;
 - `/healthz`, and that `/mcp` refuses a call without a token.
