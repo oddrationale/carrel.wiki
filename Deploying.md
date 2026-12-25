@@ -209,7 +209,17 @@ docker compose up -d
 
 (In Dokploy, press Deploy.) Database migrations run when the server starts; the worker waits for them. Update when nothing is being imported: an older worker can't add books once the server has updated the database.
 
-**The apps.** A web page left open during an update asks to be reloaded. The Android app and the server check that they fit together: if an update of the server no longer works with an app, the app says "Please update Carrel" and what to do. If you publish the app yourself, publish it before such an update, so phones can update first.
+**The apps.** A web page left open during an update asks to be reloaded. The Android app and the server check that they fit together: if an update of the server no longer works with an app, the app says "Please update Carrel" and what to do. If you publish the app yourself, publish it before such an update, so phones can update first. From 0.25.0 the server needs an app from 0.17 on. An app after 0.25.0 needs a server from 0.17.0 on, and otherwise says "Update your Carrel server."
+
+### Updating from a version before 0.4.0
+
+**Update to 0.24.0 first and start it once with its worker, then go on to a newer version.** Versions 0.4.0 to 0.25.0 put right what older ones left when their worker starts; newer ones don't. The same goes for restoring a backup from before 0.4.0. If you skip it:
+
+- A very long narration that Carrel made itself (0.2.0 and 0.3.0) stays one file, and can fail to play on Android with "Source error".
+- Square covers can look smaller in the player.
+- Some names in audiobook details stay wrong, until you correct them.
+
+Nothing is lost. To do it later, [go back](#going-back) to 0.24.0, start it once, and update again.
 
 ### Updating to the version of December 23, 2026
 

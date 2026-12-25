@@ -11,7 +11,7 @@ Each operation has a stable camelCase `operationId`, a short `summary`, and an `
 
 - `effect` is `read`, `add`, `change` or `delete`. Use `delete` when an operation can remove something for good or take it away from others, including by changing visibility.
 - `idempotent` says whether the same request can be repeated after success with the same intended effect. The response can differ. An interrupted upload can keep part of a piece. Check how much has arrived before sending more.
-- `access.who` is `anyone`, `person` or `owner`. The security schemes say which credentials work. For a personal access token, `access.token` is `read` (Read only or Full access), `write` (Full access), or `never`. `access.link` names the signed link’s purpose where a link works. `access.sessionInUrl` marks support for the legacy session query parameter. The same declarations drive the REST access check. Permissions for a particular book or other item still apply.
+- `access.who` is `anyone`, `person` or `owner`. The security schemes say which credentials work. For a personal access token, `access.token` is `read` (Read only or Full access), `write` (Full access), or `never`. `access.link` names the signed link’s purpose where a link works. The same declarations drive the REST access check. Permissions for a particular book or other item still apply.
 - `peopleOnly` is a reason or `false`. People-only operations include giving out access, ending sign-ins and connections, managing source folders and server settings, and downloading backups. A few other routes still require a session while agents can do the same through MCP, such as joining books. ([#211](https://github.com/oddrationale/carrel/issues/211) opens those to tokens, step by step.)
 - `access.mark` is there when an access token also has to send what the person agreed to ([level 15](#added-at-level-15)).
 - The operation’s `responses` list errors a caller can act on, along with the successful responses.
@@ -58,16 +58,29 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 28 | December 24, 2026 | [Where someone was last in each book](#added-at-level-28) |
 | 29 | December 25, 2026 | [The skills by a signed link](#added-at-level-29) |
 | 30 | December 25, 2026 | [Problem reports](#added-at-level-30) |
+| 31 | December 25, 2026 | Lowest app level 28, and the [removals](#removed-at-level-31) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
-raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 1), after an app that doesn't need it has been published.
+raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 28, the level of the apps from 0.17 to 0.19), after an app that doesn't need it has been published.
 
 - `GET /status` has `apiLevel` and `minAppApiLevel`.
 - The header `Carrel-Api-Level` carries the app's level on requests and the server's on every answer under `/api/v1`.
 - A request with a level below the lowest one answers 426 `app_too_old`, except `GET /status`. A request without the header is
   never refused.
-- The client turns a 404 from a server with a lower level, or none, into `server_too_old`: "Your Carrel server needs an update
-  before this works."
+- The apps need a server of level 28 (0.17.0) or higher, `MIN_SERVER_API_LEVEL`. Every answer with a lower level is `server_too_old`:
+  "Update your Carrel server." From that level on, a 404 for an endpoint that a server with a lower level than the app doesn't have
+  says "Update your Carrel server to use this."
+
+### Removed at level 31
+
+What the server did only for apps below level 28. They get 426 `app_too_old` now.
+
+| Removed | Was for | Now |
+|---|---|---|
+| A session in the address, `?t=` | Apps below level 2 | 401. Send it as a header, or use a signed `?k=` link |
+| POST `/review/undo` with `{}` or no body | Apps below level 26 | 400. `reviewId` and `cardId` are required; POST `/review/:cardId` gives both, also for an answer sent without an `id` |
+| 403 for renaming or deleting a shared shelf | Apps below level 12 | A request without a level may do it when that person may in the app. An access token still can't, for any shelf: agents do it through MCP |
+| Words of its own for a password sign-in while passwords are off | Apps below level 4 | The same 403 `passwords_off` as for everyone |
 
 ### Added at level 30
 
@@ -128,7 +141,7 @@ So that an answer to a card can be sent again without counting twice, and Undo t
 | | response `review?` | `{ id, answeredAt, undone }`: the answer as the server has it. `undone`: it was taken back, also if that arrived first |
 | POST `/review/undo` | `{ reviewId, cardId }` | Takes back this answer. Twice does no harm. If the answer arrives later, it doesn't count |
 
-An app that sends no `id` works as before. With `{}` or no body, Undo takes back the person's last answer that came without an id, never one from a newer app.
+An answer without an `id` counts each time it is sent. Undo names the answer since [level 31](#removed-at-level-31).
 
 ### Added at level 25
 
@@ -289,15 +302,14 @@ A reading place counts from when the person moved there, not from when it arrive
 - `clientUpdatedAt` is when the person moved, by the server's clock. A retry sends the same time again.
 - The server takes a time in the future as now. A place saved earlier with a time in the future counts, and is returned by
   `/progress/:editionId`, with the time at which it was saved.
-- Without `userId` everything works as before. An app below level 14 still sends the time of sending, so it can replace a newer place.
+- Without `userId` everything works as before.
 
 ### Added at level 13
 
 PDFs open in the reader ([#5](https://github.com/oddrationale/carrel/issues/5)). There is no new endpoint or field. The level tells an
-app that the server's reader can show PDFs; with an older server the app asks for an update and offers the download.
+app that the server's reader can show PDFs.
 
-- The ebook that opens for a book can now be a PDF. An EPUB comes first, unless the PDF was picked or read last. An app below level 13
-  doesn't open PDFs and falls back to the book's first EPUB.
+- The ebook that opens for a book can now be a PDF. An EPUB comes first, unless the PDF was picked or read last.
 - Since 0.19, without a new level, `GET /search` also finds passages in PDFs. `href` is `#page=12`, and `chapterLabel` names the page
   too: "Coming home · Page 12", or "Page 12" when the PDF has no contents list. Inside one book (`bookId`) they come only with
   `transcripts=true`: without it, an installed Android app is asking for the EPUB that is open.
@@ -319,10 +331,6 @@ The shared library has shelves of its own ([#162](https://github.com/oddrational
 | GET `/books/:id` | Also `sharedShelves?: { id, name }[]`. `shelves` stays one's own |
 | Live event | `library` with the reason `shelves_changed`, for shared shelves only |
 
-An app below level 12 doesn't get the shared shelves. It couldn't say that one is everyone's, so someone might delete it thinking that it was
-theirs. One can still open there from a link (`carrel://books?shelf=…`), so PATCH and DELETE of a shared shelf answer 403 to an app below
-level 12 or without a level.
-
 ### Added at level 11
 
 `GET /library/search-books` pages through all visible books that match `q` by title, author or ebook text. Set
@@ -342,8 +350,8 @@ The next release after 0.7.0 includes level 10. Version 0.7.0 includes the level
 It returns `total` for books the viewer can see that match the filters, and `hasSharedBy` when any of those books were
 shared by someone else. For title and author sorts, `letters` contains a `letter`, its first zero-based `offset` in the
 filtered list, and a `count` of books for that letter. Pass those same filters and the offset to `GET /books` to jump to
-the letter. Other sorts return an empty `letters` array. Android uses the existing book list when an older server lacks
-this endpoint. ([#151](https://github.com/oddrationale/carrel/pull/151))
+the letter. Other sorts return an empty `letters` array.
+([#151](https://github.com/oddrationale/carrel/pull/151))
 
 ### Added at level 9
 
@@ -453,7 +461,6 @@ doesn't exist. Routes for whoever runs the server answer 403 `forbidden` to ever
 
 - `GET /status` has `signIn: { password, email }`: which ways to sign in to show. A server that doesn't send it takes passwords only.
 - `POST /auth/login`, `POST /auth/password` and a `newPassword` in `POST /auth/code` answer 403 `passwords_off` while passwords are turned off.
-  An Android app from before level 4 gets words of its own, about updating.
 - `POST /auth/code` also takes the code from an email's link, and a whole link pasted in its place.
 - `POST /auth/password` and `POST /auth/sign-out-others` take `disconnectAgents?`, which also ends every access token and connection.
 - Too many emails answers 429 `too_many_emails`. The message says what to do. Wrong codes are counted on the code itself: five
@@ -495,7 +502,7 @@ came at level 7.
   the right code: 400 `bad_setup_code`. (Setup was never in the Android app.)
 - `GET /me` renews the web app's cookie. A session ends 90 days after its last use, and then answers 401 as after signing out.
 - A `?k=` key for a file can also be sent as the header `X-Carrel-Link`.
-- `?t=` is only for apps from before level 2.
+- `?t=` is gone since [level 31](#removed-at-level-31).
 - `POST /setup`, `/auth/login` and `/auth/code` answer 403 `other_site` when another website's page sends them.
 - Live updates and downloads are cut off within seconds of their sign-in ending.
 
@@ -517,7 +524,7 @@ needs it, and that screen fails.
 
 | Method & path | Returns | Why |
 |---|---|---|
-| GET `/editions/:id` | `Edition` | `reader.html` fetches the edition to find its file URL (the plan mentions this call). Accepts `?t=`. |
+| GET `/editions/:id` | `Edition` | `reader.html` fetches the edition to find its file URL (the plan mentions this call). |
 | DELETE `/shelves/:id` | `{ ok }` | Delete a shelf. |
 | PATCH `/shelves/:id` | `Shelf` | Rename a shelf (`{ name }`). |
 | POST `/books/:id/merge` | `BookDetail` | Move other books into this one (`{ bookIds, as? }`). `as` is what their full editions are to this book: `companion` (default: a workbook or guide, shown under Study), `excerpt`, `adaptation`, or `full` (the same book in another format or edition). Places, flashcards and notes move along; shelves only with `full`. The emptied books are gone. 409 `job_in_progress` while a job runs for any of them. |
@@ -529,7 +536,7 @@ needs it, and that screen fails.
 | DELETE `/trash` | `{ ok, deleted }` | Empties the trash. |
 | GET `/backups` | `BackupsResponse` | The 50 newest database backups, the schedule (`schedule`, a cron or null when off), whether off-server copies are set up (`offsite`), and the retention (`keepDaily`, `keepWeekly`). |
 | POST `/backups` | `Backup` | "Back up now". Queues a backup for the worker, or returns the one already waiting or running. |
-| GET `/backups/:id/download` | file | The backup (`pg_dump` custom format). Cookie or bearer auth only (no `?t=`). 404 once pruned. |
+| GET `/backups/:id/download` | file | The backup (`pg_dump` custom format). Cookie or bearer auth only. 404 once pruned. |
 | GET `/storage` | `StorageStatus` `{ kind, disk, bucket }` | Where the book files are. `kind` is `bucket` when a [storage bucket](Deploying#keeping-books-in-a-bucket) is set up, else `disk`. `disk` has `files`, `bytes`, `freeBytes?` and `totalBytes?` (with a bucket, its files are the ones waiting to move); `bucket` has `files` and `bytes`. |
 | POST `/uploads?name=` | `Upload` `{ id, name, sizeBytes, sha256 }` (201) | Library model. The raw file is the request body (any content type). It has to arrive within five minutes, or less behind a proxy; [pieces](#added-at-level-8) have no such limit. Use the id in the JSON calls below within a day; unused uploads are deleted. 413 `too_large` over `UPLOAD_MAX_MB`, 400 `upload_failed` for an empty or interrupted upload. |
 | POST `/books/:id/editions` | `Edition` (201) | Add an edition from uploads (`CreateEditionRequest`): one ebook file or an audiobook's tracks, with `title?`, `narrators?`, `provenance?` (default `{ madeBy: 'owner' }`), `sourceEditionId?`, `preferred?`, `extent?` (default: that of `sourceEditionId`, else `full`) and `chapterAudio?` (each file is one chapter's audio that can be replaced on its own). Kind and format come from the file name. 409 `duplicate` (same file already in the book), 400 `unsupported_format` / `unreadable`. |
@@ -544,7 +551,7 @@ needs it, and that screen fails.
 | GET `/books/:id/derived?kind=` | `{ items: DerivedItem[] }` | Summaries, notes, transcripts, read-along data and anything else made from the book. |
 | POST `/books/:id/derived` | `DerivedItemDetail` (201) | Add an item (`CreateDerivedRequest`: `kind`, `title`, `scope?`, `sources?`, `reaches?`, `provenance`, `format`, and `body` (inline, up to 2 MB) or `upload`). Kinds `read_along` and `transcript` go through the edition endpoints above. 400 `bad_source` for a source edition of another book. |
 | GET `/derived/:id?version=` | `DerivedItemDetail` | The item with the inline `body` of the newest version (or `version`), `shown` and `history`. |
-| GET `/derived/:id/content?version=` | file | The raw content. Doesn't accept `?t=`; a signed `?k=` link opens it. |
+| GET `/derived/:id/content?version=` | file | The raw content. A signed `?k=` link opens it. |
 | POST `/derived/:id/versions` | `DerivedItemDetail` | Make it again: a new version; older ones are kept until removed. |
 | PATCH `/derived/:id` | `DerivedItemDetail` | Rename, or change `reaches`. |
 | DELETE `/derived/:id` | `{ ok }` | Remove the item and every version. |
@@ -623,8 +630,7 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   an MCP tool. It works for an hour, for that one file (an upload link takes any number of files, and the one for `/skills.zip` is for the skills), and stops when its
   token is revoked.
 
-- **Auth**: `Authorization: Bearer`, the `carrel_session` cookie, a `?k=` link for one file, or, for apps from before level 2,
-  `?t=<token>` (only on GET `/files/*`, `/books/:id/cover`, `/editions/*`, `/events`). Login with `kind: 'web'` (default) also sets the cookie;
+- **Auth**: `Authorization: Bearer`, the `carrel_session` cookie, or a `?k=` link for one file. Login with `kind: 'web'` (default) also sets the cookie;
   `kind: 'device'` doesn't.
 - **Errors** are `{ error: { code, message } }`. Codes used: `invalid_request` (400, zod validation),
   `unauthorized`/`invalid_credentials` (401), `not_found` (404), `already_set_up`/`already_exists`/`job_in_progress`/`duplicate`/`last_edition`/`only_version` (409),
@@ -657,7 +663,7 @@ Outside `/api/v1`, for apps that sign in with OAuth (see [Technical design → O
   serves a learning card before it is due, so after Again the session ends with "N cards to try again in
   10 minutes" (`done.again`). `done` counts today's reviews, in the person's time zone
   (`Settings.timeZone`).
-- **Undo** takes back one's own answer, the one it names ([level 26](#added-at-level-26)) or else the last one without an id, and changes only that card's schedule; edits made since stay.
+- **Undo** takes back one's own answer, the one it names ([level 26](#added-at-level-26)), and changes only that card's schedule; edits made since stay.
   404 `not_found` when there is nothing to undo, or when that card can't be seen any more.
 - **Sources**: `Source.path` is relative to `SOURCES_DIR` (`"."` is the folder itself). `POST /sources` accepts a
   relative path or an absolute one inside `SOURCES_DIR`, and starts a scan.
@@ -692,7 +698,7 @@ Carrel no longer makes audiobooks itself ([#73](https://github.com/oddrationale/
   ebook or audiobook that opens; else the newest. `readAlongs` lists every pair. Alignments are stored as derived
   content of kind `read_along` (versions kept), so `GET /editions/:id/alignment` returns the newest version.
 - **`GET /editions/:audioEditionId/alignment?ebook=`** → `{ granularity, audioEditionId, ebookEditionId,
-  coverage, spans }` (`ebook` optional: defaults to the newest alignment of that audiobook). Accepts `?t=`.
+  coverage, spans }` (`ebook` optional: defaults to the newest alignment of that audiobook).
   Span: `{ href, para, start?, end?, startMs, endMs }` — `href` is the spine document path inside the EPUB (same as
   `text_segments.spine_href` and search passages), `para` the paragraph index in it, `start`/`end` UTF-16 offsets
   into that paragraph's text as stored in `text_segments` (phrase spans only; paragraph spans have none), and
@@ -705,5 +711,6 @@ Carrel no longer makes audiobooks itself ([#73](https://github.com/oddrationale/
   than 8 hours is stored as parts cut at chapter boundaries, `… (<Voice>) - Part 1 of N.m4b` and so on: one edition
   whose files are tracks with `startMs` in whole-book time, each part with its own chapter markers, tags and cover.
   (Android's player keeps a table entry for every AAC frame in memory, so one very long file runs out of memory;
-  see [#80](https://github.com/oddrationale/carrel/issues/80).) Older single-file narrations over 8 hours are split
-  once when the worker starts.
+  see [#80](https://github.com/oddrationale/carrel/issues/80).) Versions 0.4.0 to 0.25.0 split
+  older single-file narrations over 8 hours when the worker started; later ones don't
+  ([Deploying](Deploying#updating-from-a-version-before-040)).

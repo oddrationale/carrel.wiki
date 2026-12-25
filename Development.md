@@ -273,6 +273,8 @@ GitHub also scans for secrets (and refuses a push that has one), for known probl
 - Add fields and endpoints in `packages/shared`, raise `API_LEVEL` in `packages/shared/src/version.ts` by one, and add a row to [API changes](API-changes#api-levels).
 - **To remove or rename something**, publish an app that no longer needs it first. Once phones have it, raise `MIN_APP_API_LEVEL` to that app's level and remove the thing in the same release. Apps below it show "Please update Carrel".
 - Before raising it, make sure there is an app to update to: an over-the-air update for the current native fingerprint, and an APK on the [releases page](https://github.com/oddrationale/carrel/releases/latest), where the app sends people when it can't update itself.
+- **An old APK only gets the updates for its own fingerprint.** The APKs of 0.5.0 to 0.18.0 get 0.18.0 (level 28) over the air and nothing newer. So raising the lowest level above 28 shuts them out until someone installs the APK of 0.19.0 or later by hand.
+- **To stop working with older servers**, raise `MIN_SERVER_API_LEVEL`, and remove what the apps did for them.
 - **To see that screen**, set `MIN_APP_API_LEVEL` higher than the app's level in a dev server and open the app.
 - Changing the messages between the reader page and the app has a number of its own, `MESSAGES_VERSION` in `packages/reader/src/standalone.ts`. See the README there.
 
