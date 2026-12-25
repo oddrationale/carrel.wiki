@@ -59,6 +59,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 29 | December 25, 2026 | [The skills by a signed link](#added-at-level-29) |
 | 30 | December 25, 2026 | [Problem reports](#added-at-level-30) |
 | 31 | December 25, 2026 | Lowest app level 28, and the [removals](#removed-at-level-31) |
+| 32 | December 25, 2026 | [Undo for a deleted card](#added-at-level-32) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 28, the level of the apps from 0.17 to 0.19), after an app that doesn't need it has been published.
@@ -70,6 +71,14 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 28, the level of the
 - The apps need a server of level 28 (0.17.0) or higher, `MIN_SERVER_API_LEVEL`. Every answer with a lower level is `server_too_old`:
   "Update your Carrel server." From that level on, a 404 for an endpoint that a server with a lower level than the app doesn't have
   says "Update your Carrel server to use this."
+
+### Added at level 32
+
+| What | Answer | What it is |
+|---|---|---|
+| POST `/cards/{id}/restore` | `Card` | Undo for DELETE `/cards/{id}`: the same card, with its schedule and reviews. In the app only, and only for the person whose card it is. Twice does no harm |
+
+The server keeps a deleted card in memory for an hour, and until it restarts. After that, and while the person can't see the book, it answers 404. The apps then make a new card with the same text, as they do with a server below level 32.
 
 ### Removed at level 31
 
