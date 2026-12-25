@@ -126,6 +126,7 @@ When an agent does the same to several books in one go, each is checked again wh
 
 - **Size.** An agent has the list in every conversation, so it is kept small: at most 6,500 tokens with Full access and 1,200 with Read only (characters divided by four). `test/access-declared.test.ts` holds both. Long explanations belong in the skills or in a tool's answer.
 - **Short ids.** Answers give the first 8 characters of an id, and more when two would be the same (`mcp/ids.ts`). Whole ids keep working. A short id that fits more than one thing the person can see is refused, never guessed.
+- **Old lists of tools.** An app can keep the list it got when it was connected. So the answer of `library_overview`, whose name has stayed, and the error for a tool that isn't there say to refresh or reconnect Carrel in that app and start a new chat.
 - **What doesn't belong together is refused.** An argument that no tool has, or that goes with another thing the tool does, stops the call before anything happens (`mustNotHave` in `mcp/env.ts`). Otherwise the agent would report as done what wasn't.
 - **Lists** show 25 at a time and say how many more there are.
 - **Recent changes** keeps the names from when each action had a tool of its own, so older and newer lines read the same.
