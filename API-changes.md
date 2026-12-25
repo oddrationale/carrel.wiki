@@ -60,6 +60,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 30 | December 25, 2026 | [Problem reports](#added-at-level-30) |
 | 31 | December 25, 2026 | Lowest app level 28, and the [removals](#removed-at-level-31) |
 | 32 | December 25, 2026 | [Undo for a deleted card](#added-at-level-32) |
+| 33 | December 25, 2026 | [The jump into an ebook, by paragraph](#added-at-level-33) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 28, the level of the apps from 0.17 to 0.19), after an app that doesn't need it has been published.
@@ -71,6 +72,18 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 28, the level of the
 - The apps need a server of level 28 (0.17.0) or higher, `MIN_SERVER_API_LEVEL`. Every answer with a lower level is `server_too_old`:
   "Update your Carrel server." From that level on, a 404 for an endpoint that a server with a lower level than the app doesn't have
   says "Update your Carrel server to use this."
+
+### Added at level 33
+
+| What | Field | What it is |
+|---|---|---|
+| GET `/books/{id}` | `jump.place` | For a jump into an ebook: the same place as `jump.locator`, with `href` and `para`. Open this one |
+
+The server counts how far a place is by the book's text, the reader by the size of its files. In a book with uneven files, the `fraction`
+in `jump.locator` opened another place. It stays for apps below level 33.
+
+For the same reason the apps now save a reading place with `para`, the first paragraph on the screen, next to its `cfi`. The server uses it to
+compare the reading place with the listening place. A place without it is compared by its `fraction`, as before.
 
 ### Added at level 32
 

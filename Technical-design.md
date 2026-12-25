@@ -185,7 +185,7 @@ Built in the library-model stage ([#56](https://github.com/oddrationale/carrel/i
 
 A position is a `Locator`: `{ editionId, href?, cfi?, fraction?, audioMs?, para? }`. Each edition keeps its own, so a book has a reading place and a listening place. Read opens the ebook at its place and never converts from the audio; when the other place is further along, the app offers a jump and never makes it on its own.
 
-With read-along data, a place in the text converts to a time in the audio and back through its spans. Without it, conversion is by fraction of the book.
+With read-along data, a place in the text converts to a time in the audio and back through its spans. Without it, conversion is by share of the text: the server finds the file and the paragraph. It never opens the ebook at a `fraction` it worked out itself, because the reader counts that by the size of the files.
 
 ### Review scheduling
 
