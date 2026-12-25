@@ -61,6 +61,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 31 | December 25, 2026 | Lowest app level 28, and the [removals](#removed-at-level-31) |
 | 32 | December 25, 2026 | [Undo for a deleted card](#added-at-level-32) |
 | 33 | December 25, 2026 | [The jump into an ebook, by paragraph](#added-at-level-33) |
+| 34 | Next release | [Private bookmarks](#added-at-level-34) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 28, the level of the apps from 0.17 to 0.19), after an app that doesn't need it has been published.
@@ -72,6 +73,20 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 28, the level of the
 - The apps need a server of level 28 (0.17.0) or higher, `MIN_SERVER_API_LEVEL`. Every answer with a lower level is `server_too_old`:
   "Update your Carrel server." From that level on, a 404 for an endpoint that a server with a lower level than the app doesn't have
   says "Update your Carrel server to use this."
+
+### Added at level 34
+
+Coming with the next release.
+
+| What | Answer | What it does |
+|---|---|---|
+| GET `/bookmarks` | `BookmarkList` | Returns `{ items: Bookmark[] }` for the signed-in person and editions currently in their library. Send the previous `ETag` in `If-None-Match` to get 304 when the list is unchanged. Read only and Full access agents can read it. |
+| PUT `/bookmarks/{id}` | `Bookmark` | Adds a bookmark under a UUID made by the app or updates its name. Send the bookmark fields except `id`, plus `userId`. The newer `changedAt` wins, capped at server time. A retry returns the stored bookmark. A deleted ID answers 410 `deleted`, even if its edition is hidden. An inaccessible edition answers 404. As with places, the person can still send writes for their own book in the trash. |
+| DELETE `/bookmarks/{id}?userId=…` | 204 | Deletes the person's bookmark even if its edition is hidden or in the trash. A repeated delete or a UUID the person never used also answers 204. |
+
+A bookmark has `id`, `editionId`, `locator`, `fraction`, `label`, `name` (string or null), `createdAt` and `changedAt`.
+Both writes require an app session and answer 409 `other_person` if the request names a different person.
+Actual changes send a `library` event with reason `bookmarks` to that person.
 
 ### Added at level 33
 

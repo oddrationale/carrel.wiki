@@ -154,7 +154,15 @@ Every file added to a book that is shared already starts private, whoever adds i
 | It is joined into a shared book | Has one book | Their things are on that book, and still theirs | Reads that book |
 | An edition is taken out or removed | Whoever added it can do this, and the owner with what came with the book | The same | Loses that edition |
 
-Places (and highlights and bookmarks, once there are any) are kept, unseen, while someone can't open the edition they are in, and are there again when they can. They go when the edition is deleted. A place in an edition someone added moves along with it. Notes and cards about an edition that went elsewhere stay, without the link to it. Sharing the book again doesn't bring back what others took along.
+Places and bookmarks are kept, unseen, while someone can't open the edition they are in, and are there again when they can. They go when the edition is deleted. A place in an edition someone added moves along with it. Notes and cards about an edition that went elsewhere stay, without the link to it. Sharing the book again doesn't bring back what others took along.
+
+**Bookmarks** (coming with the next release, migration `0025`) use the `marks` table with a per-person key
+`(user_id, id)`. Each row belongs to one edition and goes when that edition or the account is deleted.
+The `bookmark` kind records a locator, fraction, label, optional name and timestamps. A rename keeps the original
+place. The original client change time identifies a repeat even when the saved time was capped at server time.
+Deletion scrubs the place and name and leaves a marker to reject late renames. Deleting an unknown ID writes
+nothing. A person can delete their own bookmark while the edition is hidden. Only they, and agents acting
+for them, can read it when the edition is visible.
 
 When someone stops sharing, the answer doesn't say whether others kept anything, since that would tell what they have in private.
 
