@@ -369,7 +369,7 @@ Flashcards turn what you read into what you remember. Each card links back to th
 
 - A Study screen leads with a summary card ("8 cards due · About 4 minutes · all from Moby-Dick" and Start review, or "Caught up for now" with when cards come back), then lists every deck with when it is next due. It starts a review across all decks or one deck at a time. From there you can browse, edit, suspend and delete cards.
 - A deck lists its cards in groups: New, Due now, Later (in date order, "In 10 minutes", "In 3 days") and Suspended, with All, Due and Suspended filters. Editing a card opens a sheet with the question, the answer, a Suspended switch and Delete.
-- Grade each answer with Again, Hard, Good or Easy; each button shows when the card comes back (10 min, 1 day, 3 days, 6 days), and the schedule adapts. Again really brings the card back 10 minutes later. Undo takes back the last grade given on this device, including from the done screen.
+- Grade each answer with Again, Hard, Good or Easy; each button shows when the card comes back (10 min, 1 day, 3 days, 6 days), and the schedule adapts. Again really brings the card back 10 minutes later. Undo takes back the grades of this review one by one, the last one first, including from the done screen.
 - A done screen ends each review: "You remembered 6 of 8 on the first try.", how many cards come back in 10 minutes, and a way back to the book.
 - A daily limit for new cards (10, 20 or 30); reviews of cards you've already seen are never limited. A review cap would only build a backlog (Anki has one but advises keeping it high); the new-card limit is what paces future workload.
 - Works fully offline on mobile; reviews sync later.

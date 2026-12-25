@@ -199,7 +199,7 @@ The scheduler is FSRS with a target of 90%. Again brings a card back in 10 minut
 - **Undo names the answer** and adds a row that voids it. If it arrives before its answer, a row with that id is kept, and the answer doesn't count when it comes.
 - **Taking back a late answer puts back exactly what it replaced,** which it noted on arrival (`replaced`). Answers given since go on from there. If something before or between the later answers changed meanwhile, or if the answer wasn't late, the later ones are worked out again with today's scheduler. For reviews from an older version that can give another due date.
 - **An answer sent without an id** (a script) gets one from the server and `named` is false. Only going back to an older version still needs that column.
-- **On the device** (`packages/client/src/answers.ts`, for both apps) loading a card, answering and undoing wait for each other. The one answer that may not have arrived is kept on the device, for the person who gave it, and is made sure of before the next card is shown. Undo goes only by ids the server confirmed.
+- **On the device** (`packages/client/src/answers.ts`, for both apps) loading a card, answering and undoing wait for each other. The one answer that may not have arrived is kept on the device, for the person who gave it, and is made sure of before the next card is shown. Undo goes only by ids the server confirmed. The round itself (the card on screen, the count, what is said at the end) is `createReview` in `review.ts`, also for both apps. An answer counts for one hour of study at most.
 
 #### Study days
 
