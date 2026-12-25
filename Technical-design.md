@@ -156,7 +156,7 @@ Every file added to a book that is shared already starts private, whoever adds i
 
 Places and bookmarks are kept, unseen, while someone can't open the edition they are in, and are there again when they can. They go when the edition is deleted. A place in an edition someone added moves along with it. Notes and cards about an edition that went elsewhere stay, without the link to it. Sharing the book again doesn't bring back what others took along.
 
-**Bookmarks** (coming with the next release, migration `0025`) use the `marks` table with a per-person key
+**Bookmarks** (since 0.28.0, migration `0025`) use the `marks` table with a per-person key
 `(user_id, id)`. Each row belongs to one edition and goes when that edition or the account is deleted.
 The `bookmark` kind records a locator, fraction, label, optional name and timestamps. A rename keeps the original
 place. The original client change time identifies a repeat even when the saved time was capped at server time.

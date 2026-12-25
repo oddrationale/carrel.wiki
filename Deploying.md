@@ -248,7 +248,7 @@ It leaves EPUBs, transcripts and all files alone. The newer version reads those 
 
 | Migration | An older version on the changed database | To take it back |
 |---|---|---|
-| `0025` (bookmarks, coming with the next release) | Works, and ignores bookmarks | `undo/0025.sql` deletes all bookmarks and their deletion markers |
+| `0025` (bookmarks, since 0.28.0) | Works, and ignores bookmarks | `undo/0025.sql` deletes all bookmarks and their deletion markers |
 | `0024` (problem reports) | Works, and ignores them | `undo/0024.sql`: deletes every report and screenshot |
 | `0023` (an id for each answer to a card) | Works. An answer sent twice counts twice again, and its Undo takes back the last answer in the database, from whichever device | `undo/0023.sql`, after `0025` and `0024`: takes the ids away. Every answer that counts and every schedule stays |
 | `0022` (files handed down by someone who left, and deleted files still to clear) | Works, and ignores both. Files noted for deleting stay on the disk until the newer version runs again. A file handed down while the older version runs isn't marked, so it can later go with the next owner's hidden files. | `undo/0022.sql`, after `0023`: forgets the marks and the list. Nothing people have is lost |

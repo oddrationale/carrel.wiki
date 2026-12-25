@@ -61,7 +61,7 @@ The server and the apps compare one whole number, the **API level** (`packages/s
 | 31 | December 25, 2026 | Lowest app level 28, and the [removals](#removed-at-level-31) |
 | 32 | December 25, 2026 | [Undo for a deleted card](#added-at-level-32) |
 | 33 | December 25, 2026 | [The jump into an ebook, by paragraph](#added-at-level-33) |
-| 34 | Next release | [Private bookmarks](#added-at-level-34) |
+| 34 | December 25, 2026 | [Private bookmarks](#added-at-level-34) |
 
 Raise `API_LEVEL` by one with every change to requests or responses and add a row. Changes are additions. Something is removed or renamed only by
 raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 28, the level of the apps from 0.17 to 0.19), after an app that doesn't need it has been published.
@@ -76,7 +76,7 @@ raising the lowest accepted level, `MIN_APP_API_LEVEL` (now 28, the level of the
 
 ### Added at level 34
 
-Coming with the next release.
+Since 0.28.0.
 
 | What | Answer | What it does |
 |---|---|---|
