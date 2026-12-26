@@ -30,7 +30,7 @@ Offline changes are personal. The same person may write from several devices, fr
 | Review Undo | Undo a known answer offline | Void that exact answer once and replay later answers. |
 | Card wording, source links, decks and suspension | Read cached cards. Create and edit online initially. | Version wording and source together. Preserve conflicting versions and keep suspension separate from scheduling. The server assigns one deck per reader and book. |
 | Highlights, color and tags | Create and edit offline | Keep distinct IDs and allow overlaps. Treat an anchor as a unit. Combine independent changes and flag conflicting edits to the same field. |
-| Page and audio bookmarks | Create and edit offline, including from playback controls | Allocate the ID when captured. Separate captures at the same position stay distinct. Keep the source version and whole-audio time. Any voice attachment needs its own durable file and receipt. |
+| Page and audio bookmarks | Create, name and delete offline. Built. From playback controls later. | Allocate the ID when captured. Separate captures at the same position stay distinct. Keep the source version and whole-audio time. Any voice attachment needs its own durable file and receipt. |
 | Typed notes | Create and edit offline | Keep text revisions with their parent. Preserve both branches privately. A missing parent leaves a recoverable draft. |
 | Existing derived notes, summaries and files | Read cached material if included | Generate, replace or remove online. Preserve versions, provenance and cost. Check the current revision before making a replacement current. |
 | Private and shared shelves | Read cached shelves | Write online. Add or remove individual memberships and check their prior state. Protect renames and reordering with revisions. Shared shelf membership requires a currently shared book. |
@@ -86,7 +86,7 @@ A phone returning after months refreshes confirmed scopes and checks pending wor
 
 Start downloads and places in private persistent storage. Verify partial downloads and media versions, stage each generation before switching to it, and keep the last valid copy through interruption. Reconcile the index on startup. Bind the reader bundle and alignment to the matching editions. Cancellation persists across restarts. Report a full disk or a failed save.
 
-The catalog begins as a file ([step 3](#build-order)). Move to Expo SQLite for it and for durable multi-record writes, with one serialized writer and transactions for the local edit and outbox. Keep binaries outside the database. Verify the migration of existing download and place records. Plan a manually installed Android APK for the native change. Keep web protection small, using local storage for pending places and IndexedDB for recoverable drafts where needed.
+What someone makes on the phone is in Expo SQLite, with the local edit and its place in the outbox in one transaction. Places, the catalog and the download index are files ([steps 3 and 4](#build-order)). Keep binaries outside the database. Keep web protection small, using local storage for pending places and IndexedDB for recoverable drafts where needed.
 
 Scope files, caches and queues to the verified server and signed-in person. Invalidate callbacks from an old session before showing another account. An outage keeps the local profile usable. Session expiry pauses delivery and confirmed revocation removes readable cached material while protecting unsent work. Before a voluntary sign-out, offer sync, export or explicit discard.
 
@@ -108,8 +108,11 @@ Provide a local export for unsent work before a reset. The planned server export
    - Done, for the same release: where they were in each book, from [`GET /library/places`](API-changes#added-at-level-28), in Continue, "Recently opened" and the lists. A place that hasn't been sent from this phone always counts before the server's. How it works: [Books on the phone](Technical-design#clients).
    - Done, for the release after 0.17.1: searching titles, authors and series without a connection, in the copy. Searching inside books needs the server.
    - Waits for an app that is installed by hand: the covers of the whole library, only on a connection that isn't metered. The installed app can't tell. ([#285](https://github.com/oddrationale/carrel/issues/285))
-   - Later: SQLite, which needs a new Android APK. It has to be there before step 4, where a change and its place in the queue are saved together.
-4. Deliver one bookmark end to end, including retry, another device, a missing source and recovery. Use that path for notes and highlights. [Annotations (#22)](https://github.com/oddrationale/carrel/issues/22)
+4. **Done for bookmarks.** Deliver one bookmark end to end, including retry, another device, a missing source and recovery. Use that path for notes and highlights. [Annotations (#22)](https://github.com/oddrationale/carrel/issues/22)
+   - Bookmarks in the Android readers came with 0.30.0, and in the audio player with the release after it. Adding, naming and deleting one all work without a connection. How it works: [Books on the phone](Technical-design#clients).
+   - Simpler than planned: the row itself is the outbox, and the server keeps no receipts. The ID and the time of the change make a repeat harmless. If two devices rename the same bookmark, the later name wins.
+   - The database holds only what someone makes on the phone. Reading places and the catalog stay in files: moving them would bring risk and nothing that readers notice.
+   - Next: highlights and notes.
 5. Prepare decks offline, predict schedules locally, and reconcile answers and exact Undo on reconnect.
 
 ## Tests to require
